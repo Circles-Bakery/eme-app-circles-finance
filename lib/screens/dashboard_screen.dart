@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../api/mediadb_api.dart';
 import '../l10n/strings.dart';
 import '../models/models.dart';
 import '../state/app_state.dart';
@@ -38,6 +39,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
   List<Expense> _prevExpenses = [];
   List<Sale> _prevSales = [];
   List<Loss> _prevLosses = [];
+  // Trailing 30 days (fixed window, independent of the selected range) used
+  // for the run-rate forecast, plus inventory items for the low-stock alert.
+  List<Sale> _fcSales = [];
+  List<Expense> _fcExpenses = [];
+  List<InventoryItem> _invItems = [];
 
   DateTime get _today {
     final n = DateTime.now();
@@ -118,6 +124,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
             .toList();
       }
 
+      final today = _today;
+      final fcFrom = today.subtract(const Duration(days: 29));
       final results = await Future.wait([
         _fetch<Expense>('cbexpense', cur.from, cur.to, Expense.fromMap),
         _fetch<Sale>('cbsale', cur.from, cur.to, Sale.fromMap),
@@ -125,6 +133,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
         _fetch<Expense>('cbexpense', prev.from, prev.to, Expense.fromMap),
         _fetch<Sale>('cbsale', prev.from, prev.to, Sale.fromMap),
         _fetch<Loss>('cbloss', prev.from, prev.to, Loss.fromMap),
+        // Forecast run-rate window: fixed trailing 30 days.
+        _fetch<Sale>('cbsale', fcFrom, today, Sale.fromMap),
+        _fetch<Expense>('cbexpense', fcFrom, today, Expense.fromMap),
+        // Inventory (no date field; wildcard id term for all rows).
+        api.search('cbinventoryitem',
+            terms: const [
+              {'field': 'id', 'operation': 'matches', 'value': '*'}
+            ],
+            hitsPerPage: 1000),
       ]);
 
       if (!mounted) return;
@@ -135,6 +152,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
         _prevExpenses = results[3] as List<Expense>;
         _prevSales = results[4] as List<Sale>;
         _prevLosses = results[5] as List<Loss>;
+        _fcSales = results[6] as List<Sale>;
+        _fcExpenses = results[7] as List<Expense>;
+        _invItems = (results[8] as SearchPage)
+            .results
+            .map((m) => InventoryItem.fromMap(m['id'].toString(), m))
+            .toList();
         _loading = false;
       });
     } catch (e) {
@@ -296,6 +319,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
         ));
       }
     }
+    final low = _invItems.where((i) => i.isLow).length;
+    if (low > 0) {
+      out.add(_Alert(
+        icon: Icons.inventory_2,
+        color: BakeryTheme.amber,
+        text: L.t('alertLowStock'),
+        count: low,
+      ));
+    }
     return out;
   }
 
@@ -371,6 +403,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
               const SizedBox(height: 4),
               _lossesChart(),
             ],
+            const SizedBox(height: 4),
+            _forecastCard(),
             const SizedBox(height: 4),
             _alertsCard(),
           ],
@@ -933,6 +967,97 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 color: BakeryTheme.red,
               ),
             ),
+        ],
+      ),
+    );
+  }
+
+  /// 30/60/90-day cash & tax forecast from the trailing-30-day run rate.
+  /// Purely an estimate (see forecastNote); tax is a flat 16% VAT proxy on
+  /// projected revenue.
+  Widget _forecastCard() {
+    final revPerDay = _fcSales.isEmpty ? 0.0 : _revenueOf(_fcSales) / 30;
+    final expPerDay =
+        _fcExpenses.isEmpty ? 0.0 : _expenseOf(_fcExpenses) / 30;
+
+    Widget row(String label, double Function(int days) f,
+        {Color? color}) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 6),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(label,
+                  style: const TextStyle(
+                      fontSize: 13, color: BakeryTheme.brownSoft)),
+            ),
+            for (final days in const [30, 60, 90])
+              SizedBox(
+                width: 84,
+                child: Text(
+                  _fmtMoney(f(days)),
+                  textAlign: TextAlign.right,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: color,
+                  ),
+                ),
+              ),
+          ],
+        ),
+      );
+    }
+
+    return _sectionCard(
+      title: L.t('forecast'),
+      child: revPerDay <= 0 && expPerDay <= 0
+          ? _noDataNote()
+          : Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Row(
+              children: [
+                const Expanded(child: SizedBox.shrink()),
+                for (final label in [L.t('in30'), L.t('in60'), L.t('in90')])
+                  SizedBox(
+                    width: 84,
+                    child: Text(label,
+                        textAlign: TextAlign.right,
+                        style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: BakeryTheme.brown)),
+                  ),
+              ],
+            ),
+          ),
+          row(L.t('projectedRevenue'),
+              (d) => revPerDay * d, color: BakeryTheme.green),
+          row(L.t('projectedExpenses'),
+              (d) => expPerDay * d, color: BakeryTheme.red),
+          row(L.t('projectedCash'), (d) => (revPerDay - expPerDay) * d,
+              color: BakeryTheme.brown),
+          row(L.t('estTax'), (d) => revPerDay * d * 0.16,
+              color: BakeryTheme.brownSoft),
+          const SizedBox(height: 4),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Icon(Icons.info_outline,
+                  size: 14, color: BakeryTheme.brownSoft),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(L.t('forecastNote'),
+                    style: const TextStyle(
+                        fontSize: 11,
+                        fontStyle: FontStyle.italic,
+                        color: BakeryTheme.brownSoft)),
+              ),
+            ],
+          ),
         ],
       ),
     );
