@@ -1,0 +1,870 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
+
+import '../api/mediadb_api.dart';
+import '../l10n/strings.dart';
+import '../models/models.dart';
+import '../state/app_state.dart';
+import '../theme/bakery_theme.dart';
+
+class ExpenseScreen extends StatefulWidget {
+  const ExpenseScreen({super.key});
+
+  @override
+  State<ExpenseScreen> createState() => _ExpenseScreenState();
+}
+
+class _ExpenseScreenState extends State<ExpenseScreen> {
+  final _formKey = GlobalKey<FormState>();
+  final _amount = TextEditingController();
+  final _vendor = TextEditingController();
+  final _notes = TextEditingController();
+  final _quantity = TextEditingController();
+  final _unit = TextEditingController();
+
+  DateTime _date = DateTime.now();
+  String _location = 'main';
+  String _currency = 'MXN';
+  String? _category;
+  String _paymentMethod = 'cash';
+  String? _receiptAssetId;
+  bool _hasInvoice = false;
+  bool _busy = false;
+
+  List<Map<String, dynamic>> _recent = [];
+  bool _loadingRecent = true;
+  List<ListValue> _vendors = [];
+
+  List<ListValue> _locations = [];
+  List<ListValue> _categories = [];
+  List<ListValue> _payments = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadRecent();
+    _loadVendors();
+    _loadLists();
+  }
+
+  Future<void> _loadLists() async {
+    try {
+      final state = context.read<AppState>();
+      final results = await Future.wait([
+        state.list('cblocation'),
+        state.list('cbcategory'),
+        state.list('cbpaymentmethod'),
+      ]);
+      if (mounted) {
+        setState(() {
+          _locations = results[0];
+          _categories = results[1];
+          _payments = results[2];
+        });
+      }
+    } catch (_) {
+      // Fall back to built-in Labels maps.
+    }
+  }
+
+  Future<void> _loadRecent() async {
+    setState(() => _loadingRecent = true);
+    try {
+      final api = context.read<AppState>().api;
+      final page = await api.search('cbexpense',
+          terms: [
+            {'field': 'date', 'operation': 'matches', 'value': '*'}
+          ],
+          hitsPerPage: 20,
+          sortBy: 'date desc');
+      _recent = page.results;
+    } catch (_) {
+      _recent = [];
+    }
+    if (mounted) setState(() => _loadingRecent = false);
+  }
+
+  Future<void> _loadVendors() async {
+    try {
+      final api = context.read<AppState>().api;
+      final page = await api.search('cbvendor',
+          terms: [
+            {'field': 'name', 'operation': 'matches', 'value': '*'}
+          ],
+          hitsPerPage: 200,
+          sortBy: 'name asc');
+      _vendors = page.results
+          .map((m) => ListValue(
+              id: m['id'].toString(), label: m['name']?.toString() ?? ''))
+          .toList();
+    } catch (_) {
+      _vendors = [];
+    }
+  }
+
+  void _resetForm() {
+    _formKey.currentState?.reset();
+    _amount.clear();
+    _vendor.clear();
+    _notes.clear();
+    _quantity.clear();
+    _unit.clear();
+    setState(() {
+      _date = DateTime.now();
+      _location = 'main';
+      _currency = 'MXN';
+      _category = null;
+      _paymentMethod = 'cash';
+      _receiptAssetId = null;
+      _hasInvoice = false;
+    });
+  }
+
+  Future<void> _pickDate() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _date,
+      firstDate: DateTime(2020),
+      lastDate: DateTime.now().add(const Duration(days: 1)),
+    );
+    if (picked != null) setState(() => _date = picked);
+  }
+
+  Future<void> _pickReceipt() async {
+    // On web, use a hidden file input via file_picker-style HTML. To keep
+    // dependencies light we accept a pasted/typed asset path OR use the
+    // image_picker when available. For v1 we support choosing from a URL or
+    // capturing via file input on web using a simple approach: open a file
+    // input through dart:html when available.
+    if (kIsWeb) {
+      await _pickReceiptWeb();
+    } else {
+      _showManualReceipt();
+    }
+  }
+
+  Future<void> _pickReceiptWeb() async {
+    // Use the browser file picker via an <input type=file> created on the fly.
+    try {
+      // ignore: avoid_dynamic_calls
+      // ignore: deprecated_member_use
+      // ignore: avoid_web_libraries_in_flutter
+      await _webFilePicker();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Receipt upload: $e')));
+      }
+    }
+  }
+
+  // Implemented in receipt_web.dart using dart:html (web only).
+  Future<void> _webFilePicker() async {
+    // Placeholder replaced by conditional import.
+  }
+
+  void _showManualReceipt() {
+    final controller = TextEditingController(text: _receiptAssetId ?? '');
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(L.t('receipt')),
+        content: TextField(
+          controller: controller,
+          decoration: const InputDecoration(labelText: 'Asset id / URL'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(L.t('cancel')),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              final v = controller.text.trim();
+              Navigator.pop(ctx);
+              if (v.isNotEmpty) {
+                setState(() {
+                  _receiptAssetId = v;
+                });
+              }
+            },
+            child: Text(L.t('save')),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _save() async {
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+    final amount = double.tryParse(_amount.text.replaceAll(',', '.'));
+    if (amount == null || amount <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(L.t('amountRequired'))));
+      return;
+    }
+    if (_category == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(L.t('categoryRequired'))));
+      return;
+    }
+    final state = context.read<AppState>();
+    setState(() => _busy = true);
+    try {
+      final api = state.api;
+      final needsReview = _paymentMethod == 'pettycash';
+      final expense = Expense(
+        id: '',
+        date: _date,
+        location: _location,
+        amount: amount,
+        currency: _currency,
+        category: _category!,
+        vendor: _vendor.text.trim(),
+        paymentMethod: _paymentMethod,
+        paidBy: state.userId ?? '',
+        receipt: _receiptAssetId ?? '',
+        hasInvoice: _hasInvoice,
+        notes: _notes.text.trim(),
+        quantity: double.tryParse(_quantity.text) ?? 0,
+        unit: _unit.text.trim(),
+        needsReview: needsReview,
+      );
+      await api.save('cbexpense', '', expense.toMap());
+
+      // Remember the vendor for autocomplete + last-used.
+      final vname = _vendor.text.trim();
+      if (vname.isNotEmpty) {
+        await _rememberVendor(api, vname);
+      }
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(needsReview ? L.t('pettyCashFlag') : L.t('saved'))));
+      }
+      _resetForm();
+      _loadRecent();
+      _loadVendors();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Save failed: $e')));
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _rememberVendor(MediaDbApi api, String name) async {
+    try {
+      final existing = await api.search('cbvendor',
+          terms: [
+            {'field': 'name', 'operation': 'exact', 'value': name}
+          ],
+          hitsPerPage: 1);
+      if (existing.results.isNotEmpty) {
+        final id = existing.results.first['id'].toString();
+        await api.save('cbvendor', id, {
+          'name': name,
+          'lastused': DateTime.now().toIso8601String().substring(0, 10),
+        });
+      } else {
+        await api.save('cbvendor', '', {
+          'name': name,
+          'lastused': DateTime.now().toIso8601String().substring(0, 10),
+        });
+      }
+    } catch (_) {
+      // Vendor bookkeeping is best-effort.
+    }
+  }
+
+  Future<void> _editExpense(Map<String, dynamic> row) async {
+    final id = row['id'].toString();
+    final e = Expense.fromMap(id, row);
+    if (!mounted) return;
+    await showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => _ExpenseEditSheet(expense: e),
+    );
+    _loadRecent();
+  }
+
+  Future<void> _deleteExpense(Map<String, dynamic> row) async {
+    final id = row['id'].toString();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(L.t('delete')),
+        content: const Text('¿Eliminar este gasto?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(L.t('cancel')),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: BakeryTheme.red),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(L.t('delete')),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await context.read<AppState>().api.delete('cbexpense', id);
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(L.t('deleted'))));
+      }
+      _loadRecent();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Delete failed: $e')));
+      }
+    }
+  }
+
+  void _duplicateLast() {
+    if (_recent.isEmpty) return;
+    final last = Expense.fromMap(_recent.first['id'].toString(), _recent.first);
+    setState(() {
+      _date = DateTime.now();
+      _location = last.location;
+      _amount.text = last.amount.toStringAsFixed(2);
+      _currency = last.currency;
+      _category = last.category;
+      _vendor.text = last.vendor;
+      _paymentMethod = last.paymentMethod;
+      _hasInvoice = last.hasInvoice;
+      _notes.text = last.notes;
+      _quantity.text = last.quantity > 0 ? last.quantity.toString() : '';
+      _unit.text = last.unit;
+      _receiptAssetId = null;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(L.t('duplicateLast'))));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final locations = _locations;
+    final categories = _categories;
+    final payments = _payments;
+    final dateFmt = DateFormat('d MMM yyyy', L.lang);
+
+    return Scaffold(
+      floatingActionButton: _recent.isNotEmpty
+          ? FloatingActionButton.extended(
+              onPressed: _duplicateLast,
+              backgroundColor: BakeryTheme.terracotta,
+              foregroundColor: Colors.white,
+              icon: const Icon(Icons.copy),
+              label: Text(L.t('duplicateLast')),
+            )
+          : null,
+      body: RefreshIndicator(
+        onRefresh: () async {
+          await _loadRecent();
+          await _loadVendors();
+        },
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+          children: [
+            _buildForm(locations, categories, payments, dateFmt),
+            const SizedBox(height: 24),
+            Row(
+              children: [
+                Text(
+                  L.t('recentExpenses'),
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    color: BakeryTheme.brown,
+                  ),
+                ),
+                const Spacer(),
+                if (_recent.isNotEmpty)
+                  Text('${_recent.length}',
+                      style: const TextStyle(color: BakeryTheme.brownSoft)),
+              ],
+            ),
+            const SizedBox(height: 8),
+            if (_loadingRecent)
+              const Center(child: Padding(
+                padding: EdgeInsets.all(24),
+                child: CircularProgressIndicator(),
+              ))
+            else if (_recent.isEmpty)
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Text(L.t('noExpenses'),
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: BakeryTheme.brownSoft)),
+                ),
+              )
+            else
+              ..._recent.map(_buildRecentTile),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildForm(List<ListValue> locations,
+      List<ListValue> categories, List<ListValue> payments, DateFormat dateFmt) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Form(
+          key: _formKey,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(L.t('newExpense'),
+                  style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                      color: BakeryTheme.brown)),
+              const SizedBox(height: 16),
+              // Date
+              InkWell(
+                onTap: _pickDate,
+                child: InputDecorator(
+                  decoration: InputDecoration(
+                    labelText: L.t('date'),
+                    prefixIcon: const Icon(Icons.calendar_today),
+                  ),
+                  child: Text(dateFmt.format(_date)),
+                ),
+              ),
+              const SizedBox(height: 12),
+              // Location
+              DropdownButtonFormField<String>(
+                value: _location,
+                decoration: InputDecoration(
+                  labelText: L.t('location'),
+                  prefixIcon: const Icon(Icons.store),
+                ),
+                items: (locations.isEmpty
+                        ? ['main', 'panna']
+                            .map((id) => ListValue(id: id, label: Labels.pick(Labels.location, id)))
+                            .toList()
+                        : locations)
+                    .map((l) => DropdownMenuItem(value: l.id, child: Text(l.label)))
+                    .toList(),
+                onChanged: (v) => setState(() => _location = v ?? 'main'),
+              ),
+              const SizedBox(height: 12),
+              // Amount + currency
+              Row(
+                children: [
+                  Expanded(
+                    flex: 3,
+                    child: TextFormField(
+                      controller: _amount,
+                      decoration: InputDecoration(
+                        labelText: L.t('amount'),
+                        prefixIcon: const Icon(Icons.payments),
+                      ),
+                      keyboardType:
+                          const TextInputType.numberWithOptions(decimal: true),
+                      validator: (v) {
+                        final a = double.tryParse((v ?? '').replaceAll(',', '.'));
+                        if (a == null || a <= 0) return L.t('amountRequired');
+                        return null;
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    flex: 2,
+                    child: DropdownButtonFormField<String>(
+                      value: _currency,
+                      decoration: InputDecoration(labelText: L.t('currency')),
+                      items: const [
+                        DropdownMenuItem(value: 'MXN', child: Text('MXN')),
+                        DropdownMenuItem(value: 'USD', child: Text('USD')),
+                      ],
+                      onChanged: (v) => setState(() => _currency = v ?? 'MXN'),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              // Category
+              DropdownButtonFormField<String>(
+                value: _category,
+                decoration: InputDecoration(
+                  labelText: '${L.t('category')} *',
+                  prefixIcon: const Icon(Icons.category),
+                ),
+                items: (categories.isEmpty
+                        ? Labels.category.keys
+                            .map((id) =>
+                                ListValue(id: id, label: Labels.pick(Labels.category, id)))
+                            .toList()
+                        : categories)
+                    .map((l) => DropdownMenuItem(value: l.id, child: Text(l.label)))
+                    .toList(),
+                onChanged: (v) => setState(() => _category = v),
+                validator: (v) => v == null ? L.t('categoryRequired') : null,
+              ),
+              const SizedBox(height: 12),
+              // Vendor autocomplete
+              Autocomplete<String>(
+                optionsBuilder: (textEditingValue) {
+                  final q = textEditingValue.text.toLowerCase();
+                  if (q.isEmpty) return _vendors.map((v) => v.label);
+                  return _vendors
+                      .where((v) => v.label.toLowerCase().contains(q))
+                      .map((v) => v.label);
+                },
+                onSelected: (v) => _vendor.text = v,
+                fieldViewBuilder:
+                    (ctx, controller, focusNode, onFieldSubmitted) {
+                  _vendor.text = controller.text;
+                  return TextField(
+                    controller: controller,
+                    focusNode: focusNode,
+                    decoration: InputDecoration(
+                      labelText: L.t('vendor'),
+                      hintText: L.t('vendorHint'),
+                      prefixIcon: const Icon(Icons.storefront),
+                    ),
+                    onChanged: (v) => _vendor.text = v,
+                  );
+                },
+              ),
+              const SizedBox(height: 12),
+              // Payment method
+              DropdownButtonFormField<String>(
+                value: _paymentMethod,
+                decoration: InputDecoration(
+                  labelText: L.t('paymentMethod'),
+                  prefixIcon: const Icon(Icons.credit_card),
+                ),
+                items: (payments.isEmpty
+                        ? Labels.paymentMethod.keys
+                            .map((id) => ListValue(
+                                id: id, label: Labels.pick(Labels.paymentMethod, id)))
+                            .toList()
+                        : payments)
+                    .map((l) => DropdownMenuItem(value: l.id, child: Text(l.label)))
+                    .toList(),
+                onChanged: (v) => setState(() => _paymentMethod = v ?? 'cash'),
+              ),
+              if (_paymentMethod == 'pettycash')
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: BakeryTheme.amber.withOpacity(0.15),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.info, color: BakeryTheme.amber, size: 20),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(L.t('pettyCashFlag'),
+                              style: const TextStyle(fontSize: 13)),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              const SizedBox(height: 12),
+              // Receipt + invoice
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: _pickReceipt,
+                      icon: const Icon(Icons.receipt_long),
+                      label: Text(_receiptAssetId == null
+                          ? L.t('receipt')
+                          : '✓'),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: FilterChip(
+                      label: Text(L.t('hasInvoice')),
+                      selected: _hasInvoice,
+                      onSelected: (v) => setState(() => _hasInvoice = v),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              // Quantity + unit (optional)
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _quantity,
+                      decoration: InputDecoration(labelText: L.t('quantity')),
+                      keyboardType:
+                          const TextInputType.numberWithOptions(decimal: true),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: TextField(
+                      controller: _unit,
+                      decoration: InputDecoration(labelText: L.t('unit')),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              // Notes
+              TextField(
+                controller: _notes,
+                decoration: InputDecoration(
+                  labelText: L.t('notes'),
+                  alignLabelWithHint: true,
+                ),
+                maxLines: 3,
+              ),
+              const SizedBox(height: 20),
+              ElevatedButton.icon(
+                onPressed: _busy ? null : _save,
+                icon: const Icon(Icons.save),
+                label: Text(L.t('save')),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildRecentTile(Map<String, dynamic> row) {
+    final e = Expense.fromMap(row['id'].toString(), row);
+    final fmt = DateFormat('d MMM', L.lang);
+    final cat = Labels.pick(Labels.category, e.category);
+    final loc = Labels.pick(Labels.location, e.location);
+    return Card(
+      child: ListTile(
+        leading: CircleAvatar(
+          backgroundColor: BakeryTheme.crust,
+          child: Text(
+            cat.isEmpty ? '?' : cat.substring(0, 1).toUpperCase(),
+            style: const TextStyle(color: BakeryTheme.brown),
+          ),
+        ),
+        title: Text(
+          '${e.vendor.isEmpty ? cat : e.vendor} · \$${e.amount.toStringAsFixed(2)} ${e.currency}',
+          style: const TextStyle(fontWeight: FontWeight.w600),
+        ),
+        subtitle: Text(
+          '${fmt.format(e.date)} · $loc'
+          '${e.receipt.isEmpty ? ' · ${L.t('noReceipt')}' : ''}'
+          '${e.needsReview ? ' · ${L.t('needsReview')}' : ''}',
+          style: TextStyle(
+            color: e.needsReview ? BakeryTheme.amber : BakeryTheme.brownSoft,
+            fontSize: 13,
+          ),
+        ),
+        trailing: PopupMenuButton<String>(
+          onSelected: (v) {
+            if (v == 'edit') _editExpense(row);
+            if (v == 'delete') _deleteExpense(row);
+          },
+          itemBuilder: (ctx) => [
+            PopupMenuItem(value: 'edit', child: Text(L.t('edit'))),
+            PopupMenuItem(value: 'delete', child: Text(L.t('delete'))),
+          ],
+        ),
+        onTap: () => _editExpense(row),
+      ),
+    );
+  }
+}
+
+/// Bottom sheet for editing an existing expense.
+class _ExpenseEditSheet extends StatefulWidget {
+  final Expense expense;
+  const _ExpenseEditSheet({required this.expense});
+
+  @override
+  State<_ExpenseEditSheet> createState() => _ExpenseEditSheetState();
+}
+
+class _ExpenseEditSheetState extends State<_ExpenseEditSheet> {
+  late final _formKey = GlobalKey<FormState>();
+  late final _amount =
+      TextEditingController(text: widget.expense.amount.toStringAsFixed(2));
+  late final _vendor = TextEditingController(text: widget.expense.vendor);
+  late final _notes = TextEditingController(text: widget.expense.notes);
+  late DateTime _date = widget.expense.date;
+  late String _location = widget.expense.location;
+  late String _category = widget.expense.category;
+  late String _paymentMethod = widget.expense.paymentMethod;
+  late bool _hasInvoice = widget.expense.hasInvoice;
+  bool _busy = false;
+
+  Future<void> _save() async {
+    final amount = double.tryParse(_amount.text.replaceAll(',', '.'));
+    if (amount == null || amount <= 0) return;
+    setState(() => _busy = true);
+    try {
+      final e = widget.expense
+        ..date = _date
+        ..location = _location
+        ..amount = amount
+        ..category = _category
+        ..vendor = _vendor.text.trim()
+        ..paymentMethod = _paymentMethod
+        ..hasInvoice = _hasInvoice
+        ..notes = _notes.text.trim();
+      await context.read<AppState>().api.save('cbexpense', e.id, e.toMap());
+      if (mounted) {
+        Navigator.pop(context);
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(L.t('saved'))));
+      }
+    } catch (err) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Save failed: $err')));
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final dateFmt = DateFormat('d MMM yyyy', L.lang);
+    final locations = <ListValue>[];
+    final categories = <ListValue>[];
+    final payments = <ListValue>[];
+
+    return Padding(
+      padding: EdgeInsets.only(
+        left: 20,
+        right: 20,
+        top: 20,
+        bottom: MediaQuery.of(context).viewInsets.bottom + 20,
+      ),
+      child: Form(
+        key: _formKey,
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(L.t('editExpense'),
+                  style: const TextStyle(
+                      fontSize: 18, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 16),
+              InkWell(
+                onTap: () async {
+                  final p = await showDatePicker(
+                      context: context,
+                      initialDate: _date,
+                      firstDate: DateTime(2020),
+                      lastDate: DateTime.now());
+                  if (p != null) setState(() => _date = p);
+                },
+                child: InputDecorator(
+                  decoration: InputDecoration(
+                    labelText: L.t('date'),
+                    prefixIcon: const Icon(Icons.calendar_today),
+                  ),
+                  child: Text(dateFmt.format(_date)),
+                ),
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                value: _location,
+                decoration: InputDecoration(labelText: L.t('location')),
+                items: (locations.isEmpty
+                        ? ['main', 'panna']
+                        : locations.map((l) => l.id).toList())
+                    .map((id) => DropdownMenuItem(
+                        value: id,
+                        child: Text(Labels.pick(Labels.location, id))))
+                    .toList(),
+                onChanged: (v) => setState(() => _location = v ?? 'main'),
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _amount,
+                decoration: InputDecoration(labelText: L.t('amount')),
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                value: _category,
+                decoration: InputDecoration(labelText: L.t('category')),
+                items: (categories.isEmpty
+                        ? Labels.category.keys.toList()
+                        : categories.map((l) => l.id).toList())
+                    .map((id) => DropdownMenuItem(
+                        value: id,
+                        child: Text(Labels.pick(Labels.category, id))))
+                    .toList(),
+                onChanged: (v) => setState(() => _category = v ?? 'other'),
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _vendor,
+                decoration: InputDecoration(labelText: L.t('vendor')),
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                value: _paymentMethod,
+                decoration:
+                    InputDecoration(labelText: L.t('paymentMethod')),
+                items: (payments.isEmpty
+                        ? Labels.paymentMethod.keys.toList()
+                        : payments.map((l) => l.id).toList())
+                    .map((id) => DropdownMenuItem(
+                        value: id,
+                        child: Text(Labels.pick(Labels.paymentMethod, id))))
+                    .toList(),
+                onChanged: (v) =>
+                    setState(() => _paymentMethod = v ?? 'cash'),
+              ),
+              const SizedBox(height: 12),
+              CheckboxListTile(
+                value: _hasInvoice,
+                onChanged: (v) => setState(() => _hasInvoice = v ?? false),
+                title: Text(L.t('hasInvoice')),
+                controlAffinity: ListTileControlAffinity.leading,
+                contentPadding: EdgeInsets.zero,
+              ),
+              const SizedBox(height: 8),
+              TextFormField(
+                controller: _notes,
+                decoration: InputDecoration(labelText: L.t('notes')),
+                maxLines: 3,
+              ),
+              const SizedBox(height: 20),
+              ElevatedButton.icon(
+                onPressed: _busy ? null : _save,
+                icon: const Icon(Icons.save),
+                label: Text(L.t('save')),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

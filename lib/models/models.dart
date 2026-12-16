@@ -1,0 +1,316 @@
+/// Plain-Dart models for the cb* tables. Field ids match the mediadb
+/// field definitions exactly (plugins/catalog/html/data/fields/cb*.xml).
+
+DateTime? _date(dynamic v) {
+  if (v == null) return null;
+  if (v is DateTime) return v;
+  return DateTime.tryParse(v.toString());
+}
+
+double _dbl(dynamic v) => v == null ? 0 : (v is num ? v.toDouble() : double.tryParse(v.toString()) ?? 0);
+
+bool _bool(dynamic v) => v == true || v == 'true';
+
+String _str(dynamic v) => v?.toString() ?? '';
+
+class Expense {
+  String id;
+  DateTime date;
+  String location; // cblocation id: main | panna | kiosk
+  double amount;
+  String currency;
+  String category; // cbcategory id
+  String vendor; // free text or vendor name
+  String paymentMethod; // cbpaymentmethod id
+  String paidBy; // user id
+  String receipt; // asset id
+  bool hasInvoice;
+  String notes;
+  double quantity;
+  String unit;
+  bool needsReview;
+  String approvedBy;
+  DateTime? approvedDate;
+  String source; // cbsources id: manual | csvimport
+
+  Expense({
+    required this.id,
+    DateTime? date,
+    this.location = 'main',
+    this.amount = 0,
+    this.currency = 'MXN',
+    this.category = 'other',
+    this.vendor = '',
+    this.paymentMethod = 'cash',
+    this.paidBy = '',
+    this.receipt = '',
+    this.hasInvoice = false,
+    this.notes = '',
+    this.quantity = 0,
+    this.unit = '',
+    this.needsReview = false,
+    this.approvedBy = '',
+    this.approvedDate,
+    this.source = 'manual',
+  }) : date = date ?? DateTime.now();
+
+  factory Expense.fromMap(String id, Map<String, dynamic> m) => Expense(
+        id: id,
+        date: _date(m['date']),
+        location: _str(m['location']).isEmpty ? 'main' : _str(m['location']),
+        amount: _dbl(m['amount']),
+        currency: _str(m['currency']).isEmpty ? 'MXN' : _str(m['currency']),
+        category: _str(m['category']),
+        vendor: _str(m['vendor']),
+        paymentMethod: _str(m['paymentmethod']),
+        paidBy: _str(m['paidby']),
+        receipt: _str(m['receipt']),
+        hasInvoice: _bool(m['hasinvoice']),
+        notes: _str(m['notes']),
+        quantity: _dbl(m['quantity']),
+        unit: _str(m['unit']),
+        needsReview: _bool(m['needsreview']),
+        approvedBy: _str(m['approvedby']),
+        approvedDate: _date(m['approveddate']),
+        source: _str(m['source']).isEmpty ? 'manual' : _str(m['source']),
+      );
+
+  Map<String, dynamic> toMap() => {
+        'date': date.toIso8601String().substring(0, 10),
+        'location': location,
+        'amount': amount,
+        'currency': currency,
+        'category': category,
+        'vendor': vendor,
+        'paymentmethod': paymentMethod,
+        'paidby': paidBy,
+        'receipt': receipt,
+        'hasinvoice': hasInvoice,
+        'notes': notes,
+        'quantity': quantity,
+        'unit': unit,
+        'needsreview': needsReview,
+        'approvedby': approvedBy,
+        if (approvedDate != null)
+          'approveddate': approvedDate!.toIso8601String().substring(0, 10),
+        'source': source,
+      };
+
+  bool get isPettyCash => paymentMethod == 'pettycash';
+}
+
+class Loss {
+  String id;
+  DateTime date;
+  String location;
+  String product;
+  double quantity;
+  String unit;
+  String reason; // cblossreason id
+  double estimatedValue;
+  String photo; // asset id
+  String notes;
+
+  Loss({
+    required this.id,
+    DateTime? date,
+    this.location = 'main',
+    this.product = '',
+    this.quantity = 1,
+    this.unit = '',
+    this.reason = 'unsold',
+    this.estimatedValue = 0,
+    this.photo = '',
+    this.notes = '',
+  }) : date = date ?? DateTime.now();
+
+  factory Loss.fromMap(String id, Map<String, dynamic> m) => Loss(
+        id: id,
+        date: _date(m['date']),
+        location: _str(m['location']).isEmpty ? 'main' : _str(m['location']),
+        product: _str(m['product']),
+        quantity: _dbl(m['quantity']),
+        unit: _str(m['unit']),
+        reason: _str(m['reason']),
+        estimatedValue: _dbl(m['estimatedvalue']),
+        photo: _str(m['photo']),
+        notes: _str(m['notes']),
+      );
+
+  Map<String, dynamic> toMap() => {
+        'date': date.toIso8601String().substring(0, 10),
+        'location': location,
+        'product': product,
+        'quantity': quantity,
+        'unit': unit,
+        'reason': reason,
+        'estimatedvalue': estimatedValue,
+        'photo': photo,
+        'notes': notes,
+      };
+}
+
+class Vendor {
+  final String id;
+  final String name;
+  final String notes;
+  final DateTime? lastUsed;
+
+  const Vendor({required this.id, required this.name, this.notes = '', this.lastUsed});
+
+  factory Vendor.fromMap(String id, Map<String, dynamic> m) => Vendor(
+        id: id,
+        name: _str(m['name']),
+        notes: _str(m['notes']),
+        lastUsed: _date(m['lastused']),
+      );
+}
+
+class Sale {
+  String id;
+  DateTime date;
+  String location;
+  String register;
+  double netAmount;
+  double grossAmount;
+  double taxAmount;
+  int orders;
+  bool imported;
+
+  Sale({
+    required this.id,
+    DateTime? date,
+    this.location = 'main',
+    this.register = '',
+    this.netAmount = 0,
+    this.grossAmount = 0,
+    this.taxAmount = 0,
+    this.orders = 0,
+    this.imported = false,
+  }) : date = date ?? DateTime.now();
+
+  factory Sale.fromMap(String id, Map<String, dynamic> m) => Sale(
+        id: id,
+        date: _date(m['date']),
+        location: _str(m['location']).isEmpty ? 'main' : _str(m['location']),
+        register: _str(m['register']),
+        netAmount: _dbl(m['netamount']),
+        grossAmount: _dbl(m['grossamount']),
+        taxAmount: _dbl(m['taxamount']),
+        orders: _dbl(m['orders']).toInt(),
+        imported: _bool(m['imported']),
+      );
+
+  Map<String, dynamic> toMap() => {
+        'date': date.toIso8601String().substring(0, 10),
+        'location': location,
+        'register': register,
+        'netamount': netAmount,
+        'grossamount': grossAmount,
+        'taxamount': taxAmount,
+        'orders': orders,
+        'imported': imported,
+      };
+}
+
+class InventoryItem {
+  final String id;
+  final String name;
+  final String unit;
+  final double currentStock;
+  final double lowStockThreshold;
+  final double cost;
+  final String location;
+
+  const InventoryItem({
+    required this.id,
+    required this.name,
+    this.unit = 'pza',
+    this.currentStock = 0,
+    this.lowStockThreshold = 0,
+    this.cost = 0,
+    this.location = 'main',
+  });
+
+  factory InventoryItem.fromMap(String id, Map<String, dynamic> m) => InventoryItem(
+        id: id,
+        name: _str(m['name']),
+        unit: _str(m['unit']).isEmpty ? 'pza' : _str(m['unit']),
+        currentStock: _dbl(m['currentstock']),
+        lowStockThreshold: _dbl(m['lowstockthreshold']),
+        cost: _dbl(m['cost']),
+        location: _str(m['location']).isEmpty ? 'main' : _str(m['location']),
+      );
+
+  Map<String, dynamic> toMap() => {
+        'name': name,
+        'unit': unit,
+        'currentstock': currentStock,
+        'lowstockthreshold': lowStockThreshold,
+        'cost': cost,
+        'location': location,
+      };
+
+  bool get isLow => currentStock <= lowStockThreshold;
+}
+
+class InventoryMove {
+  final String id;
+  final String item; // cbinventoryitem id
+  final DateTime date;
+  final String location;
+  final double quantityChange;
+  final String moveType; // cbmovementtype id
+  final String notes;
+
+  InventoryMove({
+    required this.id,
+    required this.item,
+    DateTime? date,
+    this.location = 'main',
+    this.quantityChange = 0,
+    this.moveType = 'adjustment',
+    this.notes = '',
+  }) : date = date ?? DateTime.now();
+
+  factory InventoryMove.fromMap(String id, Map<String, dynamic> m) => InventoryMove(
+        id: id,
+        item: _str(m['item']),
+        date: _date(m['date']) ?? DateTime.now(),
+        location: _str(m['location']).isEmpty ? 'main' : _str(m['location']),
+        quantityChange: _dbl(m['quantitychange']),
+        moveType: _str(m['movetype']).isEmpty ? 'adjustment' : _str(m['movetype']),
+        notes: _str(m['notes']),
+      );
+
+  Map<String, dynamic> toMap() => {
+        'item': item,
+        'date': date.toIso8601String().substring(0, 10),
+        'location': location,
+        'quantitychange': quantityChange,
+        'movetype': moveType,
+        'notes': notes,
+      };
+}
+
+class StaffRole {
+  final String id; // usually the username
+  final String username;
+  final String role; // cbrolelevel id: owner | manager | staff
+  final String fullname;
+
+  const StaffRole({required this.id, required this.username, this.role = 'staff', this.fullname = ''});
+
+  factory StaffRole.fromMap(String id, Map<String, dynamic> m) => StaffRole(
+        id: id,
+        username: _str(m['username']).isEmpty ? id : _str(m['username']),
+        role: _str(m['role']).isEmpty ? 'staff' : _str(m['role']),
+        fullname: _str(m['fullname']),
+      );
+
+  Map<String, dynamic> toMap() => {
+        'username': username,
+        'role': role,
+        'fullname': fullname,
+      };
+}

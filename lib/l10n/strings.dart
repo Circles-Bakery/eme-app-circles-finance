@@ -1,0 +1,217 @@
+/// Bilingual UI strings. Spanish is the default; English is the toggle.
+/// Keys are stable; values are plain language (no jargon).
+
+class L {
+  static const String es = 'es';
+  static const String en = 'en';
+
+  static String lang = es;
+
+  static final Map<String, Map<String, String>> _t = {
+    // ---- app / nav
+    'appTitle': {'es': 'Circles Bakery', 'en': 'Circles Bakery'},
+    'navExpenses': {'es': 'Gastos', 'en': 'Expenses'},
+    'navDashboard': {'es': 'Panel', 'en': 'Dashboard'},
+    'navLosses': {'es': 'Mermas', 'en': 'Losses'},
+    'navReview': {'es': 'Revisión', 'en': 'Review'},
+    'navSettings': {'es': 'Ajustes', 'en': 'Settings'},
+    'language': {'es': 'Idioma', 'en': 'Language'},
+
+    // ---- login
+    'loginTitle': {'es': 'Iniciar sesión', 'en': 'Sign in'},
+    'loginHint': {
+      'es': 'Te enviamos un código de 6 dígitos a tu correo.',
+      'en': 'We email you a 6-digit code.',
+    },
+    'username': {'es': 'Usuario', 'en': 'Username'},
+    'sendCode': {'es': 'Enviar código', 'en': 'Send code'},
+    'codeSent': {'es': 'Código enviado. Revisa tu correo.', 'en': 'Code sent. Check your email.'},
+    'code': {'es': 'Código', 'en': 'Code'},
+    'signIn': {'es': 'Entrar', 'en': 'Sign in'},
+    'logout': {'es': 'Cerrar sesión', 'en': 'Sign out'},
+    'loginError': {'es': 'No pudimos entrar. Revisa el código.', 'en': 'Could not sign in. Check the code.'},
+
+    // ---- expense form
+    'newExpense': {'es': 'Nuevo gasto', 'en': 'New expense'},
+    'editExpense': {'es': 'Editar gasto', 'en': 'Edit expense'},
+    'date': {'es': 'Fecha', 'en': 'Date'},
+    'location': {'es': 'Sucursal', 'en': 'Location'},
+    'amount': {'es': 'Monto', 'en': 'Amount'},
+    'currency': {'es': 'Moneda', 'en': 'Currency'},
+    'category': {'es': 'Categoría', 'en': 'Category'},
+    'vendor': {'es': 'Proveedor', 'en': 'Vendor'},
+    'vendorHint': {'es': 'Escribe o elige uno', 'en': 'Type or pick one'},
+    'paymentMethod': {'es': 'Método de pago', 'en': 'Payment method'},
+    'paidBy': {'es': 'Pagado por', 'en': 'Paid by'},
+    'receipt': {'es': 'Foto de recibo', 'en': 'Receipt photo'},
+    'takePhoto': {'es': 'Tomar foto', 'en': 'Take photo'},
+    'chooseFile': {'es': 'Elegir archivo', 'en': 'Choose file'},
+    'hasInvoice': {'es': 'Tiene factura', 'en': 'Has invoice (factura)'},
+    'notes': {'es': 'Notas', 'en': 'Notes'},
+    'quantity': {'es': 'Cantidad', 'en': 'Quantity'},
+    'unit': {'es': 'Unidad', 'en': 'Unit'},
+    'save': {'es': 'Guardar', 'en': 'Save'},
+    'cancel': {'es': 'Cancelar', 'en': 'Cancel'},
+    'delete': {'es': 'Eliminar', 'en': 'Delete'},
+    'edit': {'es': 'Editar', 'en': 'Edit'},
+    'duplicate': {'es': 'Duplicar', 'en': 'Duplicate'},
+    'duplicateLast': {'es': 'Duplicar el último', 'en': 'Duplicate last'},
+    'required': {'es': 'Campo obligatorio', 'en': 'Required'},
+    'amountRequired': {'es': 'Escribe el monto.', 'en': 'Enter the amount.'},
+    'categoryRequired': {'es': 'Elige una categoría.', 'en': 'Pick a category.'},
+    'saved': {'es': 'Gasto guardado.', 'en': 'Expense saved.'},
+    'deleted': {'es': 'Gasto eliminado.', 'en': 'Expense deleted.'},
+    'pettyCashFlag': {
+      'es': 'Efectivo chicos: requiere revisión del gerente.',
+      'en': 'Petty cash: needs manager review.',
+    },
+    'recentExpenses': {'es': 'Gastos recientes', 'en': 'Recent expenses'},
+    'noExpenses': {'es': 'Aún no hay gastos.', 'en': 'No expenses yet.'},
+    'needsReview': {'es': 'Requiere revisión', 'en': 'Needs review'},
+    'reviewed': {'es': 'Revisado', 'en': 'Reviewed'},
+    'noReceipt': {'es': 'Sin recibo', 'en': 'No receipt'},
+
+    // ---- losses
+    'newLoss': {'es': 'Nueva merma', 'en': 'New loss'},
+    'product': {'es': 'Producto', 'en': 'Product'},
+    'reason': {'es': 'Causa', 'en': 'Reason'},
+    'estimatedValue': {'es': 'Valor estimado', 'en': 'Estimated value'},
+    'recentLosses': {'es': 'Mermas recientes', 'en': 'Recent losses'},
+    'noLosses': {'es': 'Aún no hay mermas.', 'en': 'No losses yet.'},
+    'savedLoss': {'es': 'Merma guardada.', 'en': 'Loss saved.'},
+
+    // ---- dashboard
+    'dashboard': {'es': 'Panel', 'en': 'Dashboard'},
+    'dateRange': {'es': 'Periodo', 'en': 'Date range'},
+    'today': {'es': 'Hoy', 'en': 'Today'},
+    'last7': {'es': '7 días', 'en': '7 days'},
+    'last30': {'es': '30 días', 'en': '30 days'},
+    'custom': {'es': 'Personalizado', 'en': 'Custom'},
+    'allLocations': {'es': 'Todas', 'en': 'All'},
+    'revenue': {'es': 'Ventas', 'en': 'Revenue'},
+    'expenses': {'es': 'Gastos', 'en': 'Expenses'},
+    'net': {'es': 'Ganancia neta', 'en': 'Net profit'},
+    'vsPrev': {'es': 'vs periodo anterior', 'en': 'vs previous period'},
+    'byCategory': {'es': 'Gastos por categoría', 'en': 'Expenses by category'},
+    'topVendors': {'es': 'Top proveedores', 'en': 'Top vendors'},
+    'revenueVsExpenses': {'es': 'Ventas vs gastos', 'en': 'Revenue vs expenses'},
+    'byLocation': {'es': 'Por sucursal', 'en': 'By location'},
+    'lossesByReason': {'es': 'Mermas por causa', 'en': 'Losses by reason'},
+    'inventory': {'es': 'Inventario', 'en': 'Inventory'},
+    'lowStock': {'es': 'Stock bajo', 'en': 'Low stock'},
+    'forecast': {'es': 'Proyección', 'en': 'Forecast'},
+    'forecastNote': {
+      'es': 'Estimación con el ritmo actual. No es asesoría fiscal.',
+      'en': 'Estimate from current run-rate. Not tax advice.',
+    },
+    'in30': {'es': '30 días', 'en': '30 days'},
+    'in60': {'es': '60 días', 'en': '60 days'},
+    'in90': {'es': '90 días', 'en': '90 days'},
+    'alerts': {'es': 'Avisos', 'en': 'Alerts'},
+    'noAlerts': {'es': 'Todo en orden.', 'en': 'All clear.'},
+    'alertPetty': {'es': 'Gastos de efectivo chicos sin revisar', 'en': 'Unreviewed petty-cash expenses'},
+    'alertNoReceipt': {'es': 'Gastos sin recibo', 'en': 'Expenses missing receipts'},
+    'alertSpike': {'es': 'Categoría inusualmente alta', 'en': 'Category spike'},
+    'alertNegative': {'es': 'Sucursal con ganancia negativa', 'en': 'Location with negative margin'},
+    'loading': {'es': 'Cargando…', 'en': 'Loading…'},
+    'noData': {'es': 'Sin datos para este periodo.', 'en': 'No data for this period.'},
+
+    // ---- review
+    'reviewTitle': {'es': 'Gastos por revisar', 'en': 'Expenses to review'},
+    'approve': {'es': 'Aprobar', 'en': 'Approve'},
+    'approved': {'es': 'Aprobado', 'en': 'Approved'},
+    'nothingToReview': {'es': 'Nada por revisar. ¡Bien!', 'en': 'Nothing to review. Nice!'},
+
+    // ---- settings / sync / export
+    'settings': {'es': 'Ajustes', 'en': 'Settings'},
+    'syncLoyverse': {'es': 'Sincronizar ventas (Loyverse)', 'en': 'Sync sales (Loyverse)'},
+    'syncNow': {'es': 'Sincronizar ahora', 'en': 'Sync now'},
+    'importCsv': {'es': 'Importar CSV', 'en': 'Import CSV'},
+    'exportQbo': {'es': 'Exportar gastos (QuickBooks CSV)', 'en': 'Export expenses (QuickBooks CSV)'},
+    'staff': {'es': 'Personal', 'en': 'Staff'},
+    'role': {'es': 'Rol', 'en': 'Role'},
+    'owner': {'es': 'Dueño', 'en': 'Owner'},
+    'manager': {'es': 'Gerente', 'en': 'Manager'},
+    'staffRole': {'es': 'Empleado', 'en': 'Staff'},
+    'addStaff': {'es': 'Agregar persona', 'en': 'Add person'},
+    'fullname': {'es': 'Nombre completo', 'en': 'Full name'},
+    'csvHint': {
+      'es': 'Archivo CSV con encabezados. Te mostramos una vista previa.',
+      'en': 'CSV file with headers. We show you a preview.',
+    },
+    'preview': {'es': 'Vista previa', 'en': 'Preview'},
+    'importCount': {'es': 'filas listas para importar', 'en': 'rows ready to import'},
+    'exportDone': {'es': 'Archivo descargado.', 'en': 'File downloaded.'},
+    'syncDone': {'es': 'Ventas sincronizadas.', 'en': 'Sales synced.'},
+    'notAvailable': {'es': 'Aún no disponible.', 'en': 'Not available yet.'},
+  };
+
+  static String t(String key) => _t[key]?[lang] ?? _t[key]?['en'] ?? key;
+
+  /// Label for a list value id, preferring the local language when the
+  /// server provided one.
+  static String listLabel(Map<String, dynamic> hit, String fallback) {
+    final name = hit['name'];
+    if (name is Map) {
+      final v = name[lang] ?? name['en'] ?? name['es'];
+      if (v != null) return v.toString();
+    }
+    if (name is String && name.isNotEmpty) return name;
+    return fallback;
+  }
+}
+
+/// Bilingual labels for the built-in cb* list values, so the UI reads nicely
+/// even before/without server list loads.
+class Labels {
+  static const Map<String, Map<String, String>> location = {
+    'main': {'es': 'Main Bakery', 'en': 'Main Bakery'},
+    'panna': {'es': 'Panna', 'en': 'Panna'},
+    'kiosk': {'es': 'Kiosk (futuro)', 'en': 'Kiosk (future)'},
+  };
+  static const Map<String, Map<String, String>> category = {
+    'ingredients': {'es': 'Ingredientes', 'en': 'Ingredients'},
+    'packaging': {'es': 'Empaques', 'en': 'Packaging'},
+    'utilities': {'es': 'Servicios', 'en': 'Utilities'},
+    'rent': {'es': 'Renta', 'en': 'Rent'},
+    'payroll': {'es': 'Nómina', 'en': 'Payroll'},
+    'equipment': {'es': 'Equipo', 'en': 'Equipment'},
+    'maintenance': {'es': 'Mantenimiento', 'en': 'Maintenance'},
+    'marketing': {'es': 'Marketing', 'en': 'Marketing'},
+    'taxesfees': {'es': 'Impuestos y cuotas', 'en': 'Taxes/Fees'},
+    'transport': {'es': 'Transporte', 'en': 'Transport'},
+    'other': {'es': 'Otro', 'en': 'Other'},
+  };
+  static const Map<String, Map<String, String>> paymentMethod = {
+    'cash': {'es': 'Efectivo', 'en': 'Cash'},
+    'pettycash': {'es': 'Efectivo chicos', 'en': 'Petty cash'},
+    'card': {'es': 'Tarjeta', 'en': 'Card'},
+    'transfer': {'es': 'Transferencia', 'en': 'Transfer'},
+    'credit': {'es': 'Crédito / línea', 'en': 'Credit/Line of credit'},
+  };
+  static const Map<String, Map<String, String>> lossReason = {
+    'expired': {'es': 'Vencido', 'en': 'Expired'},
+    'burned': {'es': 'Se quemó', 'en': 'Burned'},
+    'dropped': {'es': 'Se cayó', 'en': 'Dropped'},
+    'returned': {'es': 'Devuelto', 'en': 'Returned'},
+    'unsold': {'es': 'No se vendió', 'en': 'Unsold'},
+    'theftunknown': {'es': 'Robo/desconocido', 'en': 'Theft/Unknown'},
+  };
+  static const Map<String, Map<String, String>> movementType = {
+    'production': {'es': 'Producción', 'en': 'Production'},
+    'sale': {'es': 'Venta', 'en': 'Sale'},
+    'consumption': {'es': 'Consumo', 'en': 'Consumption'},
+    'adjustment': {'es': 'Ajuste', 'en': 'Adjustment'},
+    'loss': {'es': 'Merma', 'en': 'Loss'},
+  };
+  static const Map<String, Map<String, String>> source = {
+    'manual': {'es': 'Entrada manual', 'en': 'Manual entry'},
+    'csvimport': {'es': 'Importación CSV', 'en': 'CSV import'},
+  };
+
+  static String pick(Map<String, Map<String, String>> map, String id) {
+    final m = map[id];
+    if (m == null) return id;
+    return m[L.lang] ?? m['en'] ?? id;
+  }
+}
