@@ -152,6 +152,29 @@ class L {
     'exportDone': {'es': 'Archivo descargado.', 'en': 'File downloaded.'},
     'syncDone': {'es': 'Ventas sincronizadas.', 'en': 'Sales synced.'},
     'notAvailable': {'es': 'Aún no disponible.', 'en': 'Not available yet.'},
+    'import': {'es': 'Importar', 'en': 'Import'},
+    'imported': {'es': 'gastos importados', 'en': 'expenses imported'},
+    'skip': {'es': '— omitir —', 'en': '— skip —'},
+    'mapColumns': {
+      'es': 'Mapea las columnas de tu archivo:',
+      'en': 'Map your file columns:',
+    },
+    'rowsSkipped': {
+      'es': 'filas omitidas (monto inválido)',
+      'en': 'rows skipped (invalid amount)',
+    },
+    'staffEmpty': {
+      'es': 'Sin personal registrado todavía.',
+      'en': 'No staff registered yet.',
+    },
+    'csvOnly': {
+      'es': 'Solo se admiten archivos .csv',
+      'en': 'Only .csv files are supported',
+    },
+    'pickFileFailed': {
+      'es': 'No se pudo abrir el archivo.',
+      'en': 'Could not open the file.',
+    },
   };
 
   static String t(String key) => _t[key]?[lang] ?? _t[key]?['en'] ?? key;

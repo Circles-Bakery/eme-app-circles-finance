@@ -8,6 +8,7 @@ import 'screens/expense_screen.dart';
 import 'screens/loss_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/review_screen.dart';
+import 'screens/settings_screen.dart';
 import 'state/app_state.dart';
 import 'theme/bakery_theme.dart';
 
@@ -100,6 +101,15 @@ class _HomeShellState extends State<HomeShell> {
       appBar: AppBar(
         title: Text(L.t('appTitle')),
         actions: [
+          if (state.isManager)
+            IconButton(
+              tooltip: L.t('settings'),
+              icon: const Icon(Icons.settings),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                    builder: (_) => const SettingsScreen()),
+              ),
+            ),
           IconButton(
             tooltip: L.t('language'),
             icon: Icon(state.lang == L.es ? Icons.translate : Icons.language),

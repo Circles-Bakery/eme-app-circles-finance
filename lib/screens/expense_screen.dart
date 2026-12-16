@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../api/mediadb_api.dart';
+import '../file_picker.dart';
 import '../l10n/strings.dart';
 import '../models/models.dart';
 import '../state/app_state.dart';
@@ -133,11 +134,8 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
   }
 
   Future<void> _pickReceipt() async {
-    // On web, use a hidden file input via file_picker-style HTML. To keep
-    // dependencies light we accept a pasted/typed asset path OR use the
-    // image_picker when available. For v1 we support choosing from a URL or
-    // capturing via file input on web using a simple approach: open a file
-    // input through dart:html when available.
+    // On web, open the browser file picker and upload the photo as an
+    // asset; elsewhere fall back to a manually typed asset id/URL.
     if (kIsWeb) {
       await _pickReceiptWeb();
     } else {
@@ -146,23 +144,26 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
   }
 
   Future<void> _pickReceiptWeb() async {
-    // Use the browser file picker via an <input type=file> created on the fly.
     try {
-      // ignore: avoid_dynamic_calls
-      // ignore: deprecated_member_use
-      // ignore: avoid_web_libraries_in_flutter
-      await _webFilePicker();
+      final picked = await pickFile(accept: 'image/*');
+      if (picked == null) return; // user cancelled
+      final api = context.read<AppState>().api;
+      final asset = await api.uploadReceipt(picked.bytes, picked.name);
+      if (!mounted) return;
+      setState(() => _receiptAssetId = asset.id);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(L.t('receipt')),
+          backgroundColor: BakeryTheme.green,
+          duration: const Duration(seconds: 2),
+        ),
+      );
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Receipt upload: $e')));
+            SnackBar(content: Text(L.t('pickFileFailed'))));
       }
     }
-  }
-
-  // Implemented in receipt_web.dart using dart:html (web only).
-  Future<void> _webFilePicker() async {
-    // Placeholder replaced by conditional import.
   }
 
   void _showManualReceipt() {
