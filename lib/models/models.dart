@@ -24,6 +24,14 @@ bool _bool(dynamic v) => v == true || v == 'true';
 
 String _str(dynamic v) => v?.toString() ?? '';
 
+/// List-type fields come back from the server as `{'id': ..., 'name': ...}`
+/// (or a list containing that map), not as plain strings. Extract the id.
+String _listId(dynamic v) {
+  if (v is Map) return _str(v['id']);
+  if (v is List && v.isNotEmpty) return _listId(v.first);
+  return _str(v);
+}
+
 class Expense {
   String id;
   DateTime date;
@@ -68,12 +76,12 @@ class Expense {
   factory Expense.fromMap(String id, Map<String, dynamic> m) => Expense(
         id: id,
         date: _date(m['date']),
-        location: _str(m['location']).isEmpty ? 'main' : _str(m['location']),
+        location: _listId(m['location']).isEmpty ? 'main' : _listId(m['location']),
         amount: _dbl(m['amount']),
         currency: _str(m['currency']).isEmpty ? 'MXN' : _str(m['currency']),
-        category: _str(m['category']),
+        category: _listId(m['category']),
         vendor: _str(m['vendor']),
-        paymentMethod: _str(m['paymentmethod']),
+        paymentMethod: _listId(m['paymentmethod']),
         paidBy: _str(m['paidby']),
         receipt: _str(m['receipt']),
         hasInvoice: _bool(m['hasinvoice']),
@@ -83,7 +91,7 @@ class Expense {
         needsReview: _bool(m['needsreview']),
         approvedBy: _str(m['approvedby']),
         approvedDate: _date(m['approveddate']),
-        source: _str(m['source']).isEmpty ? 'manual' : _str(m['source']),
+        source: _listId(m['source']).isEmpty ? 'manual' : _listId(m['source']),
       );
 
   Map<String, dynamic> toMap() => {
@@ -138,11 +146,11 @@ class Loss {
   factory Loss.fromMap(String id, Map<String, dynamic> m) => Loss(
         id: id,
         date: _date(m['date']),
-        location: _str(m['location']).isEmpty ? 'main' : _str(m['location']),
+        location: _listId(m['location']).isEmpty ? 'main' : _listId(m['location']),
         product: _str(m['product']),
         quantity: _dbl(m['quantity']),
         unit: _str(m['unit']),
-        reason: _str(m['reason']),
+        reason: _listId(m['reason']),
         estimatedValue: _dbl(m['estimatedvalue']),
         photo: _str(m['photo']),
         notes: _str(m['notes']),
@@ -203,7 +211,7 @@ class Sale {
   factory Sale.fromMap(String id, Map<String, dynamic> m) => Sale(
         id: id,
         date: _date(m['date']),
-        location: _str(m['location']).isEmpty ? 'main' : _str(m['location']),
+        location: _listId(m['location']).isEmpty ? 'main' : _listId(m['location']),
         register: _str(m['register']),
         netAmount: _dbl(m['netamount']),
         grossAmount: _dbl(m['grossamount']),
@@ -250,7 +258,7 @@ class InventoryItem {
         currentStock: _dbl(m['currentstock']),
         lowStockThreshold: _dbl(m['lowstockthreshold']),
         cost: _dbl(m['cost']),
-        location: _str(m['location']).isEmpty ? 'main' : _str(m['location']),
+        location: _listId(m['location']).isEmpty ? 'main' : _listId(m['location']),
       );
 
   Map<String, dynamic> toMap() => {
@@ -288,9 +296,9 @@ class InventoryMove {
         id: id,
         item: _str(m['item']),
         date: _date(m['date']) ?? DateTime.now(),
-        location: _str(m['location']).isEmpty ? 'main' : _str(m['location']),
+        location: _listId(m['location']).isEmpty ? 'main' : _listId(m['location']),
         quantityChange: _dbl(m['quantitychange']),
-        moveType: _str(m['movetype']).isEmpty ? 'adjustment' : _str(m['movetype']),
+        moveType: _listId(m['movetype']).isEmpty ? 'adjustment' : _listId(m['movetype']),
         notes: _str(m['notes']),
       );
 
@@ -315,7 +323,7 @@ class StaffRole {
   factory StaffRole.fromMap(String id, Map<String, dynamic> m) => StaffRole(
         id: id,
         username: _str(m['username']).isEmpty ? id : _str(m['username']),
-        role: _str(m['role']).isEmpty ? 'staff' : _str(m['role']),
+        role: _listId(m['role']).isEmpty ? 'staff' : _listId(m['role']),
         fullname: _str(m['fullname']),
       );
 

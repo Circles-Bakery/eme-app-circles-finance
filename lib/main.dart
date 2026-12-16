@@ -5,6 +5,7 @@ import 'api/mediadb_api.dart';
 import 'l10n/strings.dart';
 import 'screens/dashboard_screen.dart';
 import 'screens/expense_screen.dart';
+import 'screens/inventory_screen.dart';
 import 'screens/loss_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/review_screen.dart';
@@ -75,6 +76,7 @@ class _HomeShellState extends State<HomeShell> {
       const LossScreen(),
       const DashboardScreen(),
       if (state.isManager) const ReviewScreen() else const SizedBox.shrink(),
+      if (state.isManager) const InventoryScreen() else const SizedBox.shrink(),
     ];
     final items = <BottomNavigationBarItem>[
       BottomNavigationBarItem(
@@ -93,6 +95,11 @@ class _HomeShellState extends State<HomeShell> {
         BottomNavigationBarItem(
           icon: const Icon(Icons.fact_check),
           label: L.t('navReview'),
+        ),
+      if (state.isManager)
+        BottomNavigationBarItem(
+          icon: const Icon(Icons.inventory_2),
+          label: L.t('navInventory'),
         ),
     ];
     if (_index >= pages.length) _index = 0;

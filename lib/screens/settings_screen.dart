@@ -66,16 +66,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
         rows.addAll(r.results);
         if (r.results.length < 1000) break;
       }
-      final data = rows
-          .map((m) => {
-                'date': m['date'],
-                'amount': m['amount'],
-                'category': Labels.pick(Labels.category, m['category'] ?? ''),
-                'vendor': m['vendor'] ?? '',
-                'notes': m['notes'] ?? '',
-                'currency': m['currency'] ?? 'MXN',
-              })
-          .toList();
+      final data = rows.map((m) {
+        final e = Expense.fromMap(m['id'].toString(), m);
+        return {
+              'date': m['date'],
+              'amount': m['amount'],
+              'category': Labels.pick(Labels.category, e.category),
+              'vendor': e.vendor,
+              'notes': e.notes,
+              'currency': e.currency,
+            };
+      }).toList();
       final csv = buildQuickBooksCsv(data);
       final stamp = DateTime.now().toIso8601String().substring(0, 10);
       downloadBytes('circles-bakery-expenses-$stamp.csv', utf8.encode(csv));
