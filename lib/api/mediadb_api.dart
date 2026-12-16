@@ -127,6 +127,11 @@ class MediaDbApi {
 
   /// Runs a search on [searchType]. [terms] follow the API JSON shape:
   /// {field, operation, value | afterDate/beforeDate | lowval/highval}.
+  ///
+  /// [sortBy] is SQL-style ("date desc", "name asc"). NOTE: the server only
+  /// honors sorting through the `orqueries` body path with a
+  /// "<searchtype>sortby" key valued "<field>Up"/"<field>Down" — a URL
+  /// ?sortby= parameter is ignored. We translate here.
   Future<SearchPage> search(
     String searchType, {
     List<Map<String, dynamic>> terms = const [],
@@ -134,18 +139,31 @@ class MediaDbApi {
     int hitsPerPage = 50,
     String? sortBy,
   }) async {
-    final body = {
+    final effectiveTerms = terms.isEmpty
+        ? const [
+            {'field': 'id', 'operation': 'matches', 'value': '*'}
+          ]
+        : terms;
+    final body = <String, dynamic>{
       'page': '$page',
       'hitsperpage': '$hitsPerPage',
-      'query': {
-        'terms': terms,
-      },
     };
-    var url = _u('/services/lists/search/$searchType');
     if (sortBy != null) {
-      url = url.replace(queryParameters: {'sortby': sortBy});
+      final parts = sortBy.trim().split(RegExp(r'\s+'));
+      final field = parts.first;
+      final descending = parts.length < 2 || !parts[1].toLowerCase().startsWith('a');
+      body['${searchType}sortby'] = '${field}Down';
+      if (!descending) body['${searchType}sortby'] = '${field}Up';
+      body['orqueries'] = [
+        {'terms': effectiveTerms},
+      ];
+    } else {
+      body['query'] = {'terms': effectiveTerms};
     }
-    final r = await http.post(url, headers: _jsonHeaders, body: jsonEncode(body));
+    final r = await http.post(
+        _u('/services/lists/search/$searchType'),
+        headers: _jsonHeaders,
+        body: jsonEncode(body));
     if (r.statusCode != 200) {
       throw ApiException('search $searchType: http ${r.statusCode}');
     }
