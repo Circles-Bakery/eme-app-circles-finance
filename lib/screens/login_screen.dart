@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../api/mediadb_api.dart';
 import '../l10n/strings.dart';
 import '../state/app_state.dart';
 import '../theme/bakery_theme.dart';
@@ -18,37 +19,40 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _codeSent = false;
   bool _busy = false;
   String? _error;
+  String _resolvedUser = '';
 
   Future<void> _sendCode() async {
-    final username = _user.text.trim();
-    if (username.isEmpty) return;
+    final account = _user.text.trim();
+    if (account.isEmpty) return;
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
-      final ok = await context.read<AppState>().api.sendLoginCode(username);
-      if (!ok) throw Exception('send failed');
+      _resolvedUser = await context.read<AppState>().api.sendLoginCode(account);
       setState(() => _codeSent = true);
+    } on AuthException catch (e) {
+      setState(() => _error = e.message);
     } catch (e) {
-      setState(() => _error = L.t('loginError'));
+      setState(() => _error = '${L.t('loginError')} ($e)');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
   Future<void> _signIn() async {
-    final username = _user.text.trim();
     final code = _code.text.trim();
-    if (username.isEmpty || code.isEmpty) return;
+    if (code.isEmpty) return;
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
-      await context.read<AppState>().signIn(username, code);
+      await context
+          .read<AppState>()
+          .signIn(_resolvedUser.isEmpty ? _user.text.trim() : _resolvedUser, code);
     } catch (e) {
-      setState(() => _error = L.t('loginError'));
+      setState(() => _error = '${L.t('loginError')} ($e)');
     } finally {
       if (mounted) setState(() => _busy = false);
     }

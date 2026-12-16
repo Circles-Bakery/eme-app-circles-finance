@@ -34,12 +34,33 @@ class MediaDbApi {
   }
 
   /// Step 1 of email-code login: asks the server to email a 6-digit code.
-  Future<bool> sendLoginCode(String username) async {
+  /// Accepts a username OR an email address. Returns the username the code
+  /// was issued for; throws [AuthException] when the server could not send.
+  Future<String> sendLoginCode(String account) async {
+    final isEmail = account.contains('@');
     final r = await http.post(
       _u('/services/authentication/sendusercode.json'),
-      body: {'username': username},
+      body: isEmail ? {'email': account} : {'username': account},
     );
-    return r.statusCode == 200;
+    if (r.statusCode != 200) {
+      throw AuthException('send code http ${r.statusCode}');
+    }
+    // The server answers 200 even on failure, with a JSON status body
+    // (ok | nouser | error) — or an empty body when the account is unknown.
+    final body = r.body.trim();
+    if (body.isEmpty) {
+      throw AuthException('no account found for "$account"');
+    }
+    final m = jsonDecode(body);
+    final resp = m['response'] ?? {};
+    final status = resp['status'];
+    if (status == 'ok') {
+      return resp['username']?.toString() ?? account;
+    }
+    if (status == 'nouser') {
+      throw AuthException('no account found for "$account"');
+    }
+    throw AuthException(resp['error']?.toString() ?? 'send code failed');
   }
 
   /// Step 2: exchanges the emailed code for a session cookie.
