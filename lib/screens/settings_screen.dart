@@ -9,6 +9,7 @@ import '../l10n/strings.dart';
 import '../models/models.dart';
 import '../state/app_state.dart';
 import '../theme/bakery_theme.dart';
+import 'sync_screen.dart';
 
 /// Settings: CSV import (with column mapping + preview), QuickBooks CSV
 /// export, and staff role management. Manager/owner only (gated in main).
@@ -119,6 +120,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       color: BakeryTheme.terracotta),
                   title: Text(L.t('exportQbo')),
                   onTap: _busy ? null : _exportQuickBooks,
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.sync,
+                      color: BakeryTheme.terracotta),
+                  title: Text(L.t('syncLoyverse')),
+                  onTap: _busy
+                      ? null
+                      : () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                                builder: (_) => const SyncScreen()),
+                          ),
                 ),
               ],
             ),

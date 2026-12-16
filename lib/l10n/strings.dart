@@ -175,6 +175,50 @@ class L {
       'es': 'No se pudo abrir el archivo.',
       'en': 'Could not open the file.',
     },
+
+    // ---- Loyverse sales sync
+    'register': {'es': 'Caja', 'en': 'Register'},
+    'ordersNum': {'es': '# ventas', 'en': '# of sales'},
+    'grossAmount': {'es': 'Venta bruta', 'en': 'Gross sales'},
+    'taxAmount': {'es': 'Impuestos', 'en': 'Taxes'},
+    'netAmount': {'es': 'Venta neta', 'en': 'Net sales'},
+    'loyverseHint': {
+      'es': 'En Loyverse Back Office: Ventas → elige el rango de fechas → '
+          'Exportar (CSV). Luego importa ese archivo aquí. Las ventas con la '
+          'misma fecha y caja se actualizan, no se duplican.',
+      'en': 'In Loyverse Back Office: Sales → pick the date range → Export '
+          '(CSV). Then import that file here. Sales with the same date and '
+          'register are updated, not duplicated.',
+    },
+    'apiToken': {'es': 'Token de API de Loyverse', 'en': 'Loyverse API token'},
+    'apiTokenHint': {
+      'es': 'Pégalo aquí cuando lo tengas (Loyverse Back Office → Settings → '
+          'API). Mientras tanto usa la importación CSV.',
+      'en': 'Paste it here when you have one (Loyverse Back Office → '
+          'Settings → API). Until then, use CSV import.',
+    },
+    'saveToken': {'es': 'Guardar token', 'en': 'Save token'},
+    'tokenSaved': {'es': 'Token guardado en este dispositivo.', 'en': 'Token saved on this device.'},
+    'salesImported': {'es': 'ventas importadas', 'en': 'sales imported'},
+    'salesUpdated': {'es': 'ventas actualizadas', 'en': 'sales updated'},
+    'rowsNeedDate': {
+      'es': 'filas sin fecha válida (se omitieron)',
+      'en': 'rows without a valid date (skipped)',
+    },
+    'syncedRows': {
+      'es': 'filas sincronizadas',
+      'en': 'rows synced',
+    },
+    'deleteSalesQ': {
+      'es': '¿Borrar todas las ventas importadas? Esta acción no se puede '
+          'deshacer.',
+      'en': 'Delete all imported sales? This cannot be undone.',
+    },
+    'deleteAllSales': {
+      'es': 'Borrar todas las ventas',
+      'en': 'Delete all sales',
+    },
+    'deletedCount': {'es': 'ventas borradas', 'en': 'sales deleted'},
   };
 
   static String t(String key) => _t[key]?[lang] ?? _t[key]?['en'] ?? key;
