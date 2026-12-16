@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import 'api/mediadb_api.dart';
 import 'l10n/strings.dart';
+import 'screens/dashboard_screen.dart';
 import 'screens/expense_screen.dart';
 import 'screens/loss_screen.dart';
 import 'screens/login_screen.dart';
@@ -70,7 +71,7 @@ class _HomeShellState extends State<HomeShell> {
     final pages = <Widget>[
       const ExpenseScreen(),
       const LossScreen(),
-      const _PlaceholderScreen(key: ValueKey('dashboard')),
+      const DashboardScreen(),
       if (state.isManager)
         const _PlaceholderScreen(key: ValueKey('review'))
       else

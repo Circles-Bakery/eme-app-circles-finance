@@ -4,7 +4,18 @@
 DateTime? _date(dynamic v) {
   if (v == null) return null;
   if (v is DateTime) return v;
-  return DateTime.tryParse(v.toString());
+  final s = v.toString();
+  final d = DateTime.tryParse(s);
+  if (d == null) return null;
+  // The server stores date-only values as midnight in its own timezone and
+  // returns them as UTC instants (e.g. 2026-12-16T05:00:00.000Z for EST).
+  // Normalize to the UTC calendar day as a local DateTime so lists and charts
+  // show the intended day on devices in any timezone.
+  if (d.isUtc) {
+    final u = d.toUtc();
+    return DateTime(u.year, u.month, u.day);
+  }
+  return d;
 }
 
 double _dbl(dynamic v) => v == null ? 0 : (v is num ? v.toDouble() : double.tryParse(v.toString()) ?? 0);
