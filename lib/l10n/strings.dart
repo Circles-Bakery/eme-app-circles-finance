@@ -118,9 +118,17 @@ class L {
 
     // ---- review
     'reviewTitle': {'es': 'Gastos por revisar', 'en': 'Expenses to review'},
+    'reviewHint': {
+      'es': 'Estos gastos de efectivo chicos esperan tu visto bueno.',
+      'en': 'These petty-cash expenses are waiting for your OK.',
+    },
     'approve': {'es': 'Aprobar', 'en': 'Approve'},
     'approved': {'es': 'Aprobado', 'en': 'Approved'},
+    'approvedBy': {'es': 'Aprobado por', 'en': 'Approved by'},
+    'viewReceipt': {'es': 'Ver recibo', 'en': 'View receipt'},
     'nothingToReview': {'es': 'Nada por revisar. ¡Bien!', 'en': 'Nothing to review. Nice!'},
+    'retry': {'es': 'Reintentar', 'en': 'Retry'},
+    'close': {'es': 'Cerrar', 'en': 'Close'},
 
     // ---- settings / sync / export
     'settings': {'es': 'Ajustes', 'en': 'Settings'},

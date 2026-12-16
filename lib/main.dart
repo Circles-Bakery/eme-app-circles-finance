@@ -7,6 +7,7 @@ import 'screens/dashboard_screen.dart';
 import 'screens/expense_screen.dart';
 import 'screens/loss_screen.dart';
 import 'screens/login_screen.dart';
+import 'screens/review_screen.dart';
 import 'state/app_state.dart';
 import 'theme/bakery_theme.dart';
 
@@ -72,10 +73,7 @@ class _HomeShellState extends State<HomeShell> {
       const ExpenseScreen(),
       const LossScreen(),
       const DashboardScreen(),
-      if (state.isManager)
-        const _PlaceholderScreen(key: ValueKey('review'))
-      else
-        const SizedBox.shrink(),
+      if (state.isManager) const ReviewScreen() else const SizedBox.shrink(),
     ];
     final items = <BottomNavigationBarItem>[
       BottomNavigationBarItem(
@@ -127,23 +125,3 @@ class _HomeShellState extends State<HomeShell> {
   }
 }
 
-/// Temporary placeholder until the dashboard / review stages land.
-class _PlaceholderScreen extends StatelessWidget {
-  const _PlaceholderScreen({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(Icons.construction,
-              size: 56, color: BakeryTheme.brownSoft),
-          const SizedBox(height: 12),
-          Text(L.t('notAvailable'),
-              style: const TextStyle(color: BakeryTheme.brownSoft)),
-        ],
-      ),
-    );
-  }
-}
