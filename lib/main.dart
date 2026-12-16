@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:provider/provider.dart';
 
 import 'api/mediadb_api.dart';
@@ -15,6 +16,10 @@ import 'theme/bakery_theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // DateFormat throws LocaleDataException on web until locale data is
+  // loaded; do it once before the first frame so no screen can crash.
+  await initializeDateFormatting('es');
+  await initializeDateFormatting('en');
   runApp(
     ChangeNotifierProvider(
       create: (ctx) => AppState(MediaDbApi()),
