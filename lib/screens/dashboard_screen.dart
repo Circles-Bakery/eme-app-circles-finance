@@ -92,9 +92,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
         DateTime to,
         T Function(String, Map<String, dynamic>) parse,
       ) async {
+        // NOTE: one betweendates term, not afterdate+beforedate. The server's
+        // JsonUtil.parseQuery keys term values by field name only, so two
+        // terms on the same field collide and the last value wins (server
+        // bug). betweendates carries its bounds in date.after / date.before.
         final terms = <Map<String, dynamic>>[
-          {'field': 'date', 'operation': 'afterdate', 'value': _ymd(from)},
-          {'field': 'date', 'operation': 'beforedate', 'value': _ymd(to)},
+          {
+            'field': 'date',
+            'operation': 'betweendates',
+            'after': _ymd(from),
+            'before': _ymd(to),
+          },
         ];
         if (_location.isNotEmpty) {
           terms.add({
