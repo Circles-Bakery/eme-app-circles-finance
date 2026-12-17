@@ -71,7 +71,18 @@ class _LoginScreenState extends State<LoginScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Icon(Icons.bakery_dining, size: 64, color: BakeryTheme.terracotta),
+                // Logo above the login form. Centered because the column
+                // stretches its children to full width.
+                Center(
+                  child: Image.asset(
+                    'assets/logo.png',
+                    height: 96,
+                    errorBuilder: (_, __, ___) => const Icon(
+                        Icons.bakery_dining,
+                        size: 64,
+                        color: BakeryTheme.terracotta),
+                  ),
+                ),
                 const SizedBox(height: 12),
                 Text(
                   L.t('appTitle'),

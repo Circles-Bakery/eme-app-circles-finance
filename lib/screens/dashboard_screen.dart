@@ -385,6 +385,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         children: [
+          // Logo, top-left of the dashboard.
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Image.asset(
+              'assets/logo.png',
+              height: 40,
+              errorBuilder: (_, __, ___) => const Icon(Icons.bakery_dining,
+                  color: BakeryTheme.terracotta),
+            ),
+          ),
+          const SizedBox(height: 8),
           _filterBar(),
           const SizedBox(height: 8),
           if (!hasData)

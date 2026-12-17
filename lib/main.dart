@@ -62,7 +62,7 @@ class _CirclesBakeryAppState extends State<CirclesBakeryApp> {
   }
 }
 
-/// Bottom-navigation shell: Expenses, Losses, Dashboard, Review.
+/// Bottom-navigation shell: Dashboard, Expenses, Losses, Review, Inventory.
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
 
@@ -77,13 +77,17 @@ class _HomeShellState extends State<HomeShell> {
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
     final pages = <Widget>[
+      const DashboardScreen(),
       const ExpenseScreen(),
       const LossScreen(),
-      const DashboardScreen(),
       if (state.isManager) const ReviewScreen() else const SizedBox.shrink(),
       if (state.isManager) const InventoryScreen() else const SizedBox.shrink(),
     ];
     final items = <BottomNavigationBarItem>[
+      BottomNavigationBarItem(
+        icon: const Icon(Icons.dashboard),
+        label: L.t('navDashboard'),
+      ),
       BottomNavigationBarItem(
         icon: const Icon(Icons.payments),
         label: L.t('navExpenses'),
@@ -91,10 +95,6 @@ class _HomeShellState extends State<HomeShell> {
       BottomNavigationBarItem(
         icon: const Icon(Icons.delete_outline),
         label: L.t('navLosses'),
-      ),
-      BottomNavigationBarItem(
-        icon: const Icon(Icons.dashboard),
-        label: L.t('navDashboard'),
       ),
       if (state.isManager)
         BottomNavigationBarItem(
