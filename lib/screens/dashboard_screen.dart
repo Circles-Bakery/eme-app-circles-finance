@@ -1,28 +1,29 @@
 import 'dart:math' as math;
 
 import 'package:fl_chart/fl_chart.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../api/mediadb_api.dart';
 import '../l10n/strings.dart';
 import '../models/models.dart';
 import '../state/app_state.dart';
 import '../theme/bakery_theme.dart';
+import '../core/ph.dart';
 
 /// Cash & operations dashboard: KPIs vs previous period, revenue vs expenses,
 /// category / vendor / location / loss breakdowns, and alerts.
-class DashboardScreen extends StatefulWidget {
+class DashboardScreen extends ConsumerStatefulWidget {
   const DashboardScreen({super.key});
 
   @override
-  State<DashboardScreen> createState() => _DashboardScreenState();
+  ConsumerState<DashboardScreen> createState() => _DashboardScreenState();
 }
 
 enum _Range { today, last7, last30, custom }
 
-class _DashboardScreenState extends State<DashboardScreen> {
+class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   _Range _range = _Range.last30;
   String _location = ''; // '' = all locations
   DateTime? _customFrom;
@@ -88,7 +89,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       _error = null;
     });
     try {
-      final api = context.read<AppState>().api;
+      final api = ref.read(apiProvider);
       final cur = _currentRange();
       final prev = _previousRange();
 
@@ -275,7 +276,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final petty = _expenses.where((e) => e.isPettyCash && e.needsReview).length;
     if (petty > 0) {
       out.add(_Alert(
-        icon: Icons.pending_actions,
+        icon: Ph.clockCountdown,
         color: BakeryTheme.amber,
         text: L.t('alertPetty'),
         count: petty,
@@ -285,7 +286,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         _expenses.where((e) => !e.hasInvoice && e.receipt.isEmpty).length;
     if (noReceipt > 0) {
       out.add(_Alert(
-        icon: Icons.receipt_long,
+        icon: Ph.receipt,
         color: BakeryTheme.amber,
         text: L.t('alertNoReceipt'),
         count: noReceipt,
@@ -298,7 +299,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       for (final e in byCat.entries) {
         if (e.value > totalExp * 0.4 && _expenses.length >= 5) {
           out.add(_Alert(
-            icon: Icons.trending_up,
+            icon: Ph.trendUp,
             color: BakeryTheme.red,
             text: '${L.t('alertSpike')}: '
                 '${Labels.pick(Labels.category, e.key)}',
@@ -311,7 +312,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     for (final s in _locationStats()) {
       if (s.net < 0) {
         out.add(_Alert(
-          icon: Icons.storefront,
+          icon: Ph.storefront,
           color: BakeryTheme.red,
           text: '${L.t('alertNegative')}: '
               '${Labels.pick(Labels.location, s.location)}',
@@ -322,7 +323,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final low = _invItems.where((i) => i.isLow).length;
     if (low > 0) {
       out.add(_Alert(
-        icon: Icons.inventory_2,
+        icon: Ph.package,
         color: BakeryTheme.amber,
         text: L.t('alertLowStock'),
         count: low,
@@ -360,14 +361,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.cloud_off, size: 48, color: BakeryTheme.brownSoft),
+              const Icon(Ph.cloudSlash, size: 48, color: BakeryTheme.brownSoft),
               const SizedBox(height: 12),
               Text(_error!,
                   textAlign: TextAlign.center,
                   style: const TextStyle(color: BakeryTheme.brownSoft)),
               const SizedBox(height: 16),
               ElevatedButton.icon(
-                icon: const Icon(Icons.refresh),
+                icon: const Icon(Ph.arrowClockwise),
                 label: Text(L.t('loading')),
                 onPressed: _load,
               ),
@@ -391,7 +392,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             child: Image.asset(
               'assets/logo.png',
               height: 40,
-              errorBuilder: (_, __, ___) => const Icon(Icons.bakery_dining,
+              errorBuilder: (_, __, ___) => const Icon(Ph.bread,
                   color: BakeryTheme.terracotta),
             ),
           ),
@@ -441,7 +442,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           children: [
             Row(
               children: [
-                const Icon(Icons.date_range, size: 18, color: BakeryTheme.brownSoft),
+                const Icon(Ph.calendarBlank, size: 18, color: BakeryTheme.brownSoft),
                 const SizedBox(width: 6),
                 Text(L.t('dateRange'),
                     style: const TextStyle(
@@ -449,7 +450,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 const Spacer(),
                 if (_range == _Range.custom)
                   TextButton.icon(
-                    icon: const Icon(Icons.edit_calendar, size: 18),
+                    icon: const Icon(Ph.calendarPlus, size: 18),
                     label: Text(_customLabel(),
                         style: const TextStyle(fontSize: 13)),
                     onPressed: _pickCustomRange,
@@ -478,7 +479,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             const Divider(height: 20),
             Row(
               children: [
-                const Icon(Icons.store, size: 18, color: BakeryTheme.brownSoft),
+                const Icon(Ph.storefront, size: 18, color: BakeryTheme.brownSoft),
                 const SizedBox(width: 6),
                 Text(L.t('location'),
                     style: const TextStyle(
@@ -559,7 +560,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             value: _fmtMoney(rev),
             delta: _delta(rev, prevRev),
             color: BakeryTheme.green,
-            icon: Icons.trending_up,
+            icon: Ph.trendUp,
           ),
         ),
         const SizedBox(width: 8),
@@ -569,7 +570,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             value: _fmtMoney(exp),
             delta: _delta(exp, prevExp),
             color: BakeryTheme.terracotta,
-            icon: Icons.trending_down,
+            icon: Ph.trendDown,
             invertDelta: true,
           ),
         ),
@@ -580,7 +581,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             value: _fmtMoney(net),
             delta: _delta(net, prevNet),
             color: net >= 0 ? BakeryTheme.green : BakeryTheme.red,
-            icon: net >= 0 ? Icons.savings : Icons.warning_amber,
+            icon: net >= 0 ? Ph.piggyBank : Ph.warning,
           ),
         ),
       ],
@@ -915,7 +916,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             ),
                             if (s.location == 'panna') ...[
                               const SizedBox(width: 6),
-                              const Icon(Icons.push_pin,
+                              const Icon(Ph.pushPin,
                                   size: 14, color: BakeryTheme.amber),
                             ],
                           ],
@@ -1057,7 +1058,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Icon(Icons.info_outline,
+              const Icon(Ph.info,
                   size: 14, color: BakeryTheme.brownSoft),
               const SizedBox(width: 6),
               Expanded(
@@ -1081,7 +1082,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       child: alerts.isEmpty
           ? Row(
               children: [
-                const Icon(Icons.check_circle, color: BakeryTheme.green, size: 20),
+                const Icon(Ph.checkCircle, color: BakeryTheme.green, size: 20),
                 const SizedBox(width: 8),
                 Text(L.t('noAlerts'),
                     style: const TextStyle(color: BakeryTheme.brownSoft)),
@@ -1128,7 +1129,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
         children: [
-          const Icon(Icons.info_outline, size: 18, color: BakeryTheme.brownSoft),
+          const Icon(Ph.info, size: 18, color: BakeryTheme.brownSoft),
           const SizedBox(width: 8),
           Expanded(
             child: Text(L.t('noData'),
@@ -1146,7 +1147,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         padding: const EdgeInsets.all(24),
         child: Column(
           children: [
-            const Icon(Icons.bar_chart, size: 48, color: BakeryTheme.brownSoft),
+            const Icon(Ph.chartBar, size: 48, color: BakeryTheme.brownSoft),
             const SizedBox(height: 12),
             Text(L.t('noData'),
                 textAlign: TextAlign.center,
@@ -1247,7 +1248,7 @@ class _KpiTile extends StatelessWidget {
               Row(
                 children: [
                   Icon(
-                    up ? Icons.arrow_upward : Icons.arrow_downward,
+                    up ? Ph.arrowUp : Ph.arrowDown,
                     size: 12,
                     color: good ? BakeryTheme.green : BakeryTheme.red,
                   ),

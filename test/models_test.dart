@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:eme_app_circles_bakery/models/models.dart';
+import 'package:eme_app_circles_finance/models/models.dart';
 
 void main() {
   group('list-type field parsing', () {

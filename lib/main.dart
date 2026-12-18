@@ -1,8 +1,9 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:intl/date_symbol_data_local.dart';
-import 'package:provider/provider.dart';
+import 'package:eme_app_sdk/eme_app_sdk.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'api/mediadb_api.dart';
+import 'config.dart';
 import 'l10n/strings.dart';
 import 'screens/dashboard_screen.dart';
 import 'screens/expense_screen.dart';
@@ -13,6 +14,7 @@ import 'screens/review_screen.dart';
 import 'screens/settings_screen.dart';
 import 'state/app_state.dart';
 import 'theme/bakery_theme.dart';
+import 'core/ph.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -20,90 +22,84 @@ Future<void> main() async {
   // loaded; do it once before the first frame so no screen can crash.
   await initializeDateFormatting('es');
   await initializeDateFormatting('en');
-  runApp(
-    ChangeNotifierProvider(
-      create: (ctx) => AppState(MediaDbApi()),
-      child: const CirclesBakeryApp(),
-    ),
-  );
+  await DioUtil.init();
+  await OpenI().initialize({
+    'mediadb': '$emeServer/site/mediadb',
+    'siteroot': emeServer,
+    'catalogid': 'site/catalog',
+  });
+  runApp(const ProviderScope(child: CirclesBakeryApp()));
 }
 
-/// App entry: shows login until signed in, then the home shell.
-class CirclesBakeryApp extends StatefulWidget {
+/// App entry: shows login until the SDK reports a signed-in user, then the
+/// home shell.
+class CirclesBakeryApp extends ConsumerWidget {
   const CirclesBakeryApp({super.key});
 
   @override
-  State<CirclesBakeryApp> createState() => _CirclesBakeryAppState();
-}
-
-class _CirclesBakeryAppState extends State<CirclesBakeryApp> {
-  @override
-  void initState() {
-    super.initState();
-    // Restore any existing server session on launch.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<AppState>().loadSession();
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final auth = ref.watch(authProvider);
+    final Widget home;
+    if (auth.isAuthenticated) {
+      home = const HomeShell();
+    } else if (auth.status == AuthStatus.initial) {
+      home = const Scaffold(body: Center(child: CircularProgressIndicator()));
+    } else {
+      home = const LoginScreen();
+    }
     return MaterialApp(
       title: 'Circles Bakery',
       debugShowCheckedModeBanner: false,
       theme: BakeryTheme.light(),
-      home: Consumer<AppState>(
-        builder: (ctx, state, _) {
-          if (!state.isSignedIn) return const LoginScreen();
-          return const HomeShell();
-        },
-      ),
+      home: home,
     );
   }
 }
 
 /// Bottom-navigation shell: Dashboard, Expenses, Losses, Review, Inventory.
-class HomeShell extends StatefulWidget {
+class HomeShell extends ConsumerStatefulWidget {
   const HomeShell({super.key});
 
   @override
-  State<HomeShell> createState() => _HomeShellState();
+  ConsumerState<HomeShell> createState() => _HomeShellState();
 }
 
-class _HomeShellState extends State<HomeShell> {
+class _HomeShellState extends ConsumerState<HomeShell> {
   int _index = 0;
 
   @override
   Widget build(BuildContext context) {
-    final state = context.watch<AppState>();
+    final isManager = ref.watch(isManagerProvider);
+    final lang = ref.watch(languageProvider);
+    final userId = ref.watch(userIdProvider);
     final pages = <Widget>[
       const DashboardScreen(),
       const ExpenseScreen(),
       const LossScreen(),
-      if (state.isManager) const ReviewScreen() else const SizedBox.shrink(),
-      if (state.isManager) const InventoryScreen() else const SizedBox.shrink(),
+      if (isManager) const ReviewScreen() else const SizedBox.shrink(),
+      if (isManager) const InventoryScreen() else const SizedBox.shrink(),
     ];
     final items = <BottomNavigationBarItem>[
       BottomNavigationBarItem(
-        icon: const Icon(Icons.dashboard),
+        icon: const Icon(Ph.squaresFour),
         label: L.t('navDashboard'),
       ),
       BottomNavigationBarItem(
-        icon: const Icon(Icons.payments),
+        icon: const Icon(Ph.money),
         label: L.t('navExpenses'),
       ),
       BottomNavigationBarItem(
-        icon: const Icon(Icons.delete_outline),
+        icon: const Icon(Ph.trash),
         label: L.t('navLosses'),
       ),
-      if (state.isManager)
+      if (isManager)
         BottomNavigationBarItem(
-          icon: const Icon(Icons.fact_check),
+          icon: const Icon(Ph.listChecks),
           label: L.t('navReview'),
         ),
-      if (state.isManager)
+      if (isManager)
         BottomNavigationBarItem(
-          icon: const Icon(Icons.inventory_2),
+          icon: const Icon(Ph.package),
           label: L.t('navInventory'),
         ),
     ];
@@ -113,10 +109,10 @@ class _HomeShellState extends State<HomeShell> {
       appBar: AppBar(
         title: Text(L.t('appTitle')),
         actions: [
-          if (state.isManager)
+          if (isManager)
             IconButton(
               tooltip: L.t('settings'),
-              icon: const Icon(Icons.settings),
+              icon: const Icon(Ph.gear),
               onPressed: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(
                     builder: (_) => const SettingsScreen()),
@@ -124,15 +120,16 @@ class _HomeShellState extends State<HomeShell> {
             ),
           IconButton(
             tooltip: L.t('language'),
-            icon: Icon(state.lang == L.es ? Icons.translate : Icons.language),
-            onPressed: () =>
-                state.setLanguage(state.lang == L.es ? L.en : L.es),
+            icon: Icon(lang == L.es ? Ph.translate : Ph.globe),
+            onPressed: () => ref
+                .read(languageProvider.notifier)
+                .set(lang == L.es ? L.en : L.es),
           ),
           IconButton(
-            tooltip: state.userId ?? '',
-            icon: const Icon(Icons.logout),
+            tooltip: userId ?? '',
+            icon: const Icon(Ph.signOut),
             onPressed: () async {
-              await state.signOut();
+              await ref.read(authProvider.notifier).logout();
             },
           ),
         ],

@@ -1,23 +1,24 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../l10n/strings.dart';
 import '../models/models.dart';
 import '../state/app_state.dart';
 import '../theme/bakery_theme.dart';
+import '../core/ph.dart';
 
 /// Manager/owner review queue: expenses flagged "needs review" (petty cash
 /// and anything else marked for approval). Approving clears the flag and
 /// records who approved and when.
-class ReviewScreen extends StatefulWidget {
+class ReviewScreen extends ConsumerStatefulWidget {
   const ReviewScreen({super.key});
 
   @override
-  State<ReviewScreen> createState() => _ReviewScreenState();
+  ConsumerState<ReviewScreen> createState() => _ReviewScreenState();
 }
 
-class _ReviewScreenState extends State<ReviewScreen> {
+class _ReviewScreenState extends ConsumerState<ReviewScreen> {
   bool _loading = true;
   String? _error;
   List<Expense> _pending = [];
@@ -35,7 +36,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
       _error = null;
     });
     try {
-      final api = context.read<AppState>().api;
+      final api = ref.read(apiProvider);
       final page = await api.search('cbexpense',
           terms: [
             {'field': 'needsreview', 'operation': 'exact', 'value': 'true'},
@@ -59,13 +60,14 @@ class _ReviewScreenState extends State<ReviewScreen> {
   }
 
   Future<void> _approve(Expense e) async {
-    final state = context.read<AppState>();
+    final api = ref.read(apiProvider);
+    final userId = ref.read(userIdProvider);
     setState(() => _busy.add(e.id));
     try {
       e.needsReview = false;
-      e.approvedBy = state.userId ?? '';
+      e.approvedBy = userId ?? '';
       e.approvedDate = DateTime.now();
-      await state.api.save('cbexpense', e.id, e.toMap());
+      await api.save('cbexpense', e.id, e.toMap());
       if (!mounted) return;
       setState(() {
         _pending.removeWhere((x) => x.id == e.id);
@@ -137,7 +139,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
                 padding: const EdgeInsets.all(32),
                 child: Column(
                   children: [
-                    const Icon(Icons.check_circle_outline,
+                    const Icon(Ph.checkCircle,
                         size: 56, color: BakeryTheme.green),
                     const SizedBox(height: 12),
                     Text(L.t('nothingToReview'),
@@ -174,7 +176,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
               children: [
                 CircleAvatar(
                   backgroundColor: BakeryTheme.amber.withValues(alpha: 0.2),
-                  child: Icon(Icons.savings, color: BakeryTheme.amber),
+                  child: Icon(Ph.piggyBank, color: BakeryTheme.amber),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -208,16 +210,16 @@ class _ReviewScreenState extends State<ReviewScreen> {
               spacing: 8,
               runSpacing: 6,
               children: [
-                _chip(Icons.payments, pay),
+                _chip(Ph.money, pay),
                 if (e.isPettyCash)
-                  _chip(Icons.warning_amber, L.t('needsReview'),
+                  _chip(Ph.warning, L.t('needsReview'),
                       color: BakeryTheme.amber),
-                if (e.paidBy.isNotEmpty) _chip(Icons.person, e.paidBy),
-                if (e.hasInvoice) _chip(Icons.receipt_long, L.t('hasInvoice')),
+                if (e.paidBy.isNotEmpty) _chip(Ph.user, e.paidBy),
+                if (e.hasInvoice) _chip(Ph.receipt, L.t('hasInvoice')),
                 if (e.receipt.isNotEmpty)
-                  _chip(Icons.image, L.t('viewReceipt'),
+                  _chip(Ph.image, L.t('viewReceipt'),
                       onTap: () => _viewReceipt(e)),
-                if (e.notes.isNotEmpty) _chip(Icons.notes, e.notes),
+                if (e.notes.isNotEmpty) _chip(Ph.notepad, e.notes),
               ],
             ),
             const SizedBox(height: 12),
@@ -230,7 +232,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
                         width: 18,
                         height: 18,
                         child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Icon(Icons.check),
+                    : const Icon(Ph.check),
                 label: Text(L.t('approve')),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: BakeryTheme.green,
@@ -278,7 +280,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
   }
 
   void _viewReceipt(Expense e) {
-    final api = context.read<AppState>().api;
+    final api = ref.read(apiProvider);
     showDialog<void>(
       context: context,
       builder: (ctx) => Dialog(

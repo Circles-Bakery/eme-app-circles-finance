@@ -1,100 +1,55 @@
 import 'dart:convert';
-import 'package:http/http.dart' as http;
+import 'package:eme_app_sdk/eme_app_sdk.dart'
+    show DioUtil, FormData, MultipartFile, SignedTokenProvider;
+import 'package:dio/dio.dart' show Options, ResponseType;
 
 /// Thin client for the EME mediadb JSON REST API.
 ///
-/// Runs same-origin with the EME server (deployed under /site/<app>/), so the
-/// browser session cookie authenticates every call — no tokens in the app.
+/// Every call carries the SDK's signed login headers (`X-tokentype: signature`
+/// + `X-token`); sign-in/out lives in `eme_app_sdk` (`authProvider`).
 class MediaDbApi {
-  MediaDbApi({String? baseUrl})
-      : _base = baseUrl ?? Uri.base.resolve('/site/mediadb').toString();
+  MediaDbApi({required String baseUrl})
+      : _base = baseUrl.endsWith('/') ? baseUrl : '$baseUrl/';
 
   final String _base;
 
-  Uri _u(String path) => Uri.parse('$_base$path');
+  Uri _u(String path) =>
+      Uri.parse('$_base${path.startsWith('/') ? path.substring(1) : path}');
 
-  Map<String, String> get _jsonHeaders =>
-      {'Content-Type': 'application/json'};
+  Future<Map<String, String>> _headers([Map<String, String>? extra]) async =>
+      {...await SignedTokenProvider.instance.headers(), ...?extra};
 
-  // ---------------------------------------------------------------- session
+  static const _json = {'Content-Type': 'application/json'};
 
-  /// Returns the logged-in user id, or null when not signed in.
-  Future<String?> currentUser() async {
-    try {
-      final r = await http.get(_u('/services/authentication/user.json'));
-      if (r.statusCode != 200) return null;
-      final m = jsonDecode(r.body);
-      final u = m['user'];
-      if (u is String) return u;
-      if (u is Map && u['id'] != null) return u['id'].toString();
-      return null;
-    } catch (_) {
-      return null;
-    }
-  }
-
-  /// Step 1 of email-code login: asks the server to email a 6-digit code.
-  /// Accepts a username OR an email address. Returns the username the code
-  /// was issued for; throws [AuthException] when the server could not send.
-  Future<String> sendLoginCode(String account) async {
-    final isEmail = account.contains('@');
-    final r = await http.post(
-      _u('/services/authentication/sendusercode.json'),
-      body: isEmail ? {'email': account} : {'username': account},
+  /// Sends one signed request through the SDK's Dio. The SDK's Dio accepts every
+  /// status code, so callers check [_Res.statusCode] themselves.
+  Future<_Res> _send(
+    String method,
+    String path, {
+    Object? data,
+    bool json = false,
+  }) async {
+    final r = await DioUtil.dio.request<String>(
+      _u(path).toString(),
+      data: data,
+      options: Options(
+        method: method,
+        headers: await _headers(json ? _json : null),
+        responseType: ResponseType.plain,
+      ),
     );
-    if (r.statusCode != 200) {
-      throw AuthException('send code http ${r.statusCode}');
-    }
-    // The server answers 200 even on failure, with a JSON status body
-    // (ok | nouser | error) — or an empty body when the account is unknown.
-    final body = r.body.trim();
-    if (body.isEmpty) {
-      throw AuthException('no account found for "$account"');
-    }
-    final m = jsonDecode(body);
-    final resp = m['response'] ?? {};
-    final status = resp['status'];
-    if (status == 'ok') {
-      return resp['username']?.toString() ?? account;
-    }
-    if (status == 'nouser') {
-      throw AuthException('no account found for "$account"');
-    }
-    throw AuthException(resp['error']?.toString() ?? 'send code failed');
-  }
-
-  /// Step 2: exchanges the emailed code for a session cookie.
-  /// Returns the user id on success, throws [AuthException] otherwise.
-  Future<String> loginWithCode(String username, String code) async {
-    final r = await http.post(
-      _u('/services/authentication/login.json'),
-      body: {'accountname': username, 'templogincode': code},
-    );
-    if (r.statusCode != 200) {
-      throw AuthException('login http ${r.statusCode}');
-    }
-    final m = jsonDecode(r.body);
-    final status = m['response']?['status'];
-    if (status != 'ok') {
-      throw AuthException(m['error']?.toString() ?? 'login failed');
-    }
-    return m['response']['user']?.toString() ?? username;
-  }
-
-  Future<void> logout() async {
-    try {
-      await http.get(_u('/services/authentication/logout.json'));
-    } catch (_) {}
+    return _Res(r.statusCode ?? 0, r.data ?? '');
   }
 
   // ------------------------------------------------------------------ lists
 
   /// Loads the values of a list-type field (e.g. cblocation) as id/label pairs.
   Future<List<ListValue>> loadList(String listId) async {
-    final r = await http.post(
-      _u('/services/lists/search/$listId'),
-      headers: _jsonHeaders,
-      body: jsonEncode({
+    final r = await _send(
+      'POST',
+      '/services/lists/search/$listId',
+      json: true,
+      data: jsonEncode({
         'page': '1',
         'hitsperpage': '200',
         'query': {
@@ -160,10 +115,8 @@ class MediaDbApi {
     } else {
       body['query'] = {'terms': effectiveTerms};
     }
-    final r = await http.post(
-        _u('/services/lists/search/$searchType'),
-        headers: _jsonHeaders,
-        body: jsonEncode(body));
+    final r = await _send('POST', '/services/lists/search/$searchType',
+        json: true, data: jsonEncode(body));
     if (r.statusCode != 200) {
       throw ApiException('search $searchType: http ${r.statusCode}');
     }
@@ -183,7 +136,7 @@ class MediaDbApi {
   // ------------------------------------------------------------------- CRUD
 
   Future<Map<String, dynamic>?> load(String searchType, String id) async {
-    final r = await http.get(_u('/services/lists/data/$searchType/$id'));
+    final r = await _send('GET', '/services/lists/data/$searchType/$id');
     if (r.statusCode == 404) return null;
     if (r.statusCode != 200) {
       throw ApiException('load $searchType/$id: http ${r.statusCode}');
@@ -203,10 +156,11 @@ class MediaDbApi {
   /// Creates or updates a row. Returns the row id (server-generated for new
   /// rows — the id you pass in the path is NOT always honored).
   Future<String> save(String searchType, String id, Map<String, dynamic> data) async {
-    final r = await http.put(
-      _u('/services/lists/data/$searchType/$id'),
-      headers: _jsonHeaders,
-      body: jsonEncode(data),
+    final r = await _send(
+      'PUT',
+      '/services/lists/data/$searchType/$id',
+      json: true,
+      data: jsonEncode(data),
     );
     if (r.statusCode != 200) {
       throw ApiException('save $searchType: http ${r.statusCode}');
@@ -220,7 +174,7 @@ class MediaDbApi {
   }
 
   Future<void> delete(String searchType, String id) async {
-    final r = await http.delete(_u('/services/lists/data/$searchType/$id'));
+    final r = await _send('DELETE', '/services/lists/data/$searchType/$id');
     if (r.statusCode != 200) {
       throw ApiException('delete $searchType/$id: http ${r.statusCode}');
     }
@@ -231,13 +185,13 @@ class MediaDbApi {
   /// Uploads a receipt photo (multipart). Returns the asset id to store in
   /// cbexpense.receipt, plus a display url.
   Future<UploadedAsset> uploadReceipt(List<int> bytes, String filename) async {
-    final request = http.MultipartRequest(
+    final r = await _send(
       'POST',
-      _u('/services/module/entityasset/upload'),
+      '/services/module/entityasset/upload',
+      data: FormData.fromMap({
+        'file': MultipartFile.fromBytes(bytes, filename: filename),
+      }),
     );
-    request.files.add(http.MultipartFile.fromBytes('file', bytes, filename: filename));
-    final streamed = await request.send();
-    final r = await http.Response.fromStream(streamed);
     if (r.statusCode != 200) {
       throw ApiException('upload receipt: http ${r.statusCode}');
     }
@@ -256,6 +210,12 @@ class MediaDbApi {
   /// Direct link to a stored receipt image.
   String receiptUrl(String assetId) =>
       '${_base}services/module/asset/downloads/id/$assetId';
+}
+
+class _Res {
+  final int statusCode;
+  final String body;
+  const _Res(this.statusCode, this.body);
 }
 
 class ListValue {
@@ -280,13 +240,6 @@ class UploadedAsset {
 class ApiException implements Exception {
   final String message;
   ApiException(this.message);
-  @override
-  String toString() => message;
-}
-
-class AuthException implements Exception {
-  final String message;
-  AuthException(this.message);
   @override
   String toString() => message;
 }

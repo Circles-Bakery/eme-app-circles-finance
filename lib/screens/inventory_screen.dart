@@ -1,22 +1,23 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../l10n/strings.dart';
 import '../models/models.dart';
 import '../state/app_state.dart';
 import '../theme/bakery_theme.dart';
+import '../core/ph.dart';
 
 /// Simple stock tracker (stage 6): items with current stock + low-stock
 /// alerts, and a movement log (in/out/adjustment). Manager/owner only.
-class InventoryScreen extends StatefulWidget {
+class InventoryScreen extends ConsumerStatefulWidget {
   const InventoryScreen({super.key});
 
   @override
-  State<InventoryScreen> createState() => _InventoryScreenState();
+  ConsumerState<InventoryScreen> createState() => _InventoryScreenState();
 }
 
-class _InventoryScreenState extends State<InventoryScreen> {
+class _InventoryScreenState extends ConsumerState<InventoryScreen> {
   List<InventoryItem> _items = [];
   List<InventoryMove> _moves = [];
   bool _loading = true;
@@ -34,7 +35,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
       _error = null;
     });
     try {
-      final api = context.read<AppState>().api;
+      final api = ref.read(apiProvider);
       final itemPage = await api.search('cbinventoryitem',
           terms: const [
             {'field': 'id', 'operation': 'matches', 'value': '*'}
@@ -113,7 +114,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
     );
     if (ok != true) return;
     try {
-      await context.read<AppState>().api.delete('cbinventoryitem', item.id);
+      await ref.read(apiProvider).delete('cbinventoryitem', item.id);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -144,7 +145,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.cloud_off,
+              const Icon(Ph.cloudSlash,
                   size: 48, color: BakeryTheme.brownSoft),
               const SizedBox(height: 12),
               Text(_error!,
@@ -152,7 +153,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                   style: const TextStyle(color: BakeryTheme.brownSoft)),
               const SizedBox(height: 16),
               ElevatedButton.icon(
-                icon: const Icon(Icons.refresh),
+                icon: const Icon(Ph.arrowClockwise),
                 label: Text(L.t('retry')),
                 onPressed: _load,
               ),
@@ -170,7 +171,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
         onPressed: () => _editItem(),
         backgroundColor: BakeryTheme.terracotta,
         foregroundColor: Colors.white,
-        icon: const Icon(Icons.add),
+        icon: const Icon(Ph.plus),
         label: Text(L.t('addItem')),
       ),
       body: RefreshIndicator(
@@ -186,7 +187,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                 padding: const EdgeInsets.all(12),
                 child: Row(
                   children: [
-                    const Icon(Icons.warning_amber,
+                    const Icon(Ph.warning,
                         color: BakeryTheme.amber, size: 20),
                     const SizedBox(width: 8),
                     Expanded(
@@ -209,7 +210,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                 padding: const EdgeInsets.all(24),
                 child: Column(
                   children: [
-                    const Icon(Icons.inventory_2,
+                    const Icon(Ph.package,
                         size: 48, color: BakeryTheme.brownSoft),
                     const SizedBox(height: 12),
                     Text(L.t('noItems'),
@@ -257,7 +258,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
           backgroundColor:
               low ? BakeryTheme.red.withValues(alpha: 0.15) : BakeryTheme.crust,
           child: Icon(
-            low ? Icons.warning_amber : Icons.inventory_2,
+            low ? Ph.warning : Ph.package,
             color: low ? BakeryTheme.red : BakeryTheme.terracotta,
           ),
         ),
@@ -295,7 +296,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
           ],
         ),
         trailing: IconButton(
-          icon: const Icon(Icons.add_circle_outline,
+          icon: const Icon(Ph.plusCircle,
               color: BakeryTheme.terracotta),
           tooltip: L.t('recordMove'),
           onPressed: () => _recordMove(item),
@@ -324,7 +325,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                           fontSize: 18, fontWeight: FontWeight.w700)),
                 ),
                 IconButton(
-                  icon: const Icon(Icons.edit,
+                  icon: const Icon(Ph.pencilSimple,
                       color: BakeryTheme.terracotta),
                   tooltip: L.t('editItem'),
                   onPressed: () {
@@ -353,7 +354,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                       Navigator.pop(ctx);
                       _recordMove(item);
                     },
-                    icon: const Icon(Icons.swap_vert),
+                    icon: const Icon(Ph.arrowsDownUp),
                     label: Text(L.t('recordMove')),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: BakeryTheme.terracotta,
@@ -396,7 +397,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
     return ListTile(
       dense: true,
       leading: Icon(
-        positive ? Icons.arrow_downward : Icons.arrow_upward,
+        positive ? Ph.arrowDown : Ph.arrowUp,
         color: positive ? BakeryTheme.green : BakeryTheme.red,
         size: 20,
       ),
@@ -428,15 +429,15 @@ class _InventoryScreenState extends State<InventoryScreen> {
 
 // ------------------------------------------------------------- item editor
 
-class _ItemSheet extends StatefulWidget {
+class _ItemSheet extends ConsumerStatefulWidget {
   final InventoryItem? item;
   const _ItemSheet({this.item});
 
   @override
-  State<_ItemSheet> createState() => _ItemSheetState();
+  ConsumerState<_ItemSheet> createState() => _ItemSheetState();
 }
 
-class _ItemSheetState extends State<_ItemSheet> {
+class _ItemSheetState extends ConsumerState<_ItemSheet> {
   late final TextEditingController _name =
       TextEditingController(text: widget.item?.name ?? '');
   late final TextEditingController _unit =
@@ -483,7 +484,7 @@ class _ItemSheetState extends State<_ItemSheet> {
         cost: double.tryParse(_cost.text.replaceAll(',', '.')) ?? 0,
         location: _location,
       );
-      await context.read<AppState>().api.save(
+      await ref.read(apiProvider).save(
           'cbinventoryitem', widget.item?.id ?? '', item.toMap());
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
@@ -603,15 +604,15 @@ class _ItemSheetState extends State<_ItemSheet> {
 
 // ----------------------------------------------------------- move recorder
 
-class _MoveSheet extends StatefulWidget {
+class _MoveSheet extends ConsumerStatefulWidget {
   final InventoryItem item;
   const _MoveSheet({required this.item});
 
   @override
-  State<_MoveSheet> createState() => _MoveSheetState();
+  ConsumerState<_MoveSheet> createState() => _MoveSheetState();
 }
 
-class _MoveSheetState extends State<_MoveSheet> {
+class _MoveSheetState extends ConsumerState<_MoveSheet> {
   final _quantity = TextEditingController(text: '1');
   final _notes = TextEditingController();
   String _moveType = 'adjustment';
@@ -635,7 +636,7 @@ class _MoveSheetState extends State<_MoveSheet> {
     }
     setState(() => _busy = true);
     try {
-      final api = context.read<AppState>().api;
+      final api = ref.read(apiProvider);
       // 1. record the movement
       final move = InventoryMove(
         id: '',
@@ -732,7 +733,7 @@ class _MoveSheetState extends State<_MoveSheet> {
                       );
                       if (p != null) setState(() => _date = p);
                     },
-                    icon: const Icon(Icons.event, size: 18),
+                    icon: const Icon(Ph.calendarDots, size: 18),
                     label: Text(
                         DateFormat.yMMMd(
                                 L.lang == L.es ? 'es' : 'en')

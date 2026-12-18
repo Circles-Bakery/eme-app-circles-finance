@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../api/mediadb_api.dart';
 import '../file_picker.dart';
@@ -9,15 +9,16 @@ import '../l10n/strings.dart';
 import '../models/models.dart';
 import '../state/app_state.dart';
 import '../theme/bakery_theme.dart';
+import '../core/ph.dart';
 
-class ExpenseScreen extends StatefulWidget {
+class ExpenseScreen extends ConsumerStatefulWidget {
   const ExpenseScreen({super.key});
 
   @override
-  State<ExpenseScreen> createState() => _ExpenseScreenState();
+  ConsumerState<ExpenseScreen> createState() => _ExpenseScreenState();
 }
 
-class _ExpenseScreenState extends State<ExpenseScreen> {
+class _ExpenseScreenState extends ConsumerState<ExpenseScreen> {
   final _formKey = GlobalKey<FormState>();
   final _amount = TextEditingController();
   final _vendor = TextEditingController();
@@ -52,11 +53,10 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
 
   Future<void> _loadLists() async {
     try {
-      final state = context.read<AppState>();
       final results = await Future.wait([
-        state.list('cblocation'),
-        state.list('cbcategory'),
-        state.list('cbpaymentmethod'),
+        ref.read(listValuesProvider('cblocation').future),
+        ref.read(listValuesProvider('cbcategory').future),
+        ref.read(listValuesProvider('cbpaymentmethod').future),
       ]);
       if (mounted) {
         setState(() {
@@ -73,7 +73,7 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
   Future<void> _loadRecent() async {
     setState(() => _loadingRecent = true);
     try {
-      final api = context.read<AppState>().api;
+      final api = ref.read(apiProvider);
       final page = await api.search('cbexpense',
           terms: [
             {'field': 'date', 'operation': 'matches', 'value': '*'}
@@ -89,7 +89,7 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
 
   Future<void> _loadVendors() async {
     try {
-      final api = context.read<AppState>().api;
+      final api = ref.read(apiProvider);
       final page = await api.search('cbvendor',
           terms: [
             {'field': 'name', 'operation': 'matches', 'value': '*'}
@@ -147,7 +147,7 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
     try {
       final picked = await pickFile(accept: 'image/*');
       if (picked == null) return; // user cancelled
-      final api = context.read<AppState>().api;
+      final api = ref.read(apiProvider);
       final asset = await api.uploadReceipt(picked.bytes, picked.name);
       if (!mounted) return;
       setState(() => _receiptAssetId = asset.id);
@@ -211,10 +211,10 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
           SnackBar(content: Text(L.t('categoryRequired'))));
       return;
     }
-    final state = context.read<AppState>();
+    final userId = ref.read(userIdProvider);
     setState(() => _busy = true);
     try {
-      final api = state.api;
+      final api = ref.read(apiProvider);
       final needsReview = _paymentMethod == 'pettycash';
       final expense = Expense(
         id: '',
@@ -225,7 +225,7 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
         category: _category!,
         vendor: _vendor.text.trim(),
         paymentMethod: _paymentMethod,
-        paidBy: state.userId ?? '',
+        paidBy: userId ?? '',
         receipt: _receiptAssetId ?? '',
         hasInvoice: _hasInvoice,
         notes: _notes.text.trim(),
@@ -320,7 +320,7 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
     );
     if (ok != true) return;
     try {
-      await context.read<AppState>().api.delete('cbexpense', id);
+      await ref.read(apiProvider).delete('cbexpense', id);
       if (mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(L.t('deleted'))));
@@ -368,7 +368,7 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
               onPressed: _duplicateLast,
               backgroundColor: BakeryTheme.terracotta,
               foregroundColor: Colors.white,
-              icon: const Icon(Icons.copy),
+              icon: const Icon(Ph.copy),
               label: Text(L.t('duplicateLast')),
             )
           : null,
@@ -443,7 +443,7 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
                 child: InputDecorator(
                   decoration: InputDecoration(
                     labelText: L.t('date'),
-                    prefixIcon: const Icon(Icons.calendar_today),
+                    prefixIcon: const Icon(Ph.calendarBlank),
                   ),
                   child: Text(dateFmt.format(_date)),
                 ),
@@ -454,7 +454,7 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
                 value: _location,
                 decoration: InputDecoration(
                   labelText: L.t('location'),
-                  prefixIcon: const Icon(Icons.store),
+                  prefixIcon: const Icon(Ph.storefront),
                 ),
                 items: (locations.isEmpty
                         ? ['main', 'panna']
@@ -475,7 +475,7 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
                       controller: _amount,
                       decoration: InputDecoration(
                         labelText: L.t('amount'),
-                        prefixIcon: const Icon(Icons.payments),
+                        prefixIcon: const Icon(Ph.money),
                       ),
                       keyboardType:
                           const TextInputType.numberWithOptions(decimal: true),
@@ -507,7 +507,7 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
                 value: _category,
                 decoration: InputDecoration(
                   labelText: '${L.t('category')} *',
-                  prefixIcon: const Icon(Icons.category),
+                  prefixIcon: const Icon(Ph.tag),
                 ),
                 items: (categories.isEmpty
                         ? Labels.category.keys
@@ -540,7 +540,7 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
                     decoration: InputDecoration(
                       labelText: L.t('vendor'),
                       hintText: L.t('vendorHint'),
-                      prefixIcon: const Icon(Icons.storefront),
+                      prefixIcon: const Icon(Ph.storefront),
                     ),
                     onChanged: (v) => _vendor.text = v,
                   );
@@ -552,7 +552,7 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
                 value: _paymentMethod,
                 decoration: InputDecoration(
                   labelText: L.t('paymentMethod'),
-                  prefixIcon: const Icon(Icons.credit_card),
+                  prefixIcon: const Icon(Ph.creditCard),
                 ),
                 items: (payments.isEmpty
                         ? Labels.paymentMethod.keys
@@ -575,7 +575,7 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
                     ),
                     child: Row(
                       children: [
-                        const Icon(Icons.info, color: BakeryTheme.amber, size: 20),
+                        const Icon(Ph.info, color: BakeryTheme.amber, size: 20),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(L.t('pettyCashFlag'),
@@ -592,7 +592,7 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
                   Expanded(
                     child: OutlinedButton.icon(
                       onPressed: _pickReceipt,
-                      icon: const Icon(Icons.receipt_long),
+                      icon: const Icon(Ph.receipt),
                       label: Text(_receiptAssetId == null
                           ? L.t('receipt')
                           : '✓'),
@@ -642,7 +642,7 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
               const SizedBox(height: 20),
               ElevatedButton.icon(
                 onPressed: _busy ? null : _save,
-                icon: const Icon(Icons.save),
+                icon: const Icon(Ph.floppyDisk),
                 label: Text(L.t('save')),
               ),
             ],
@@ -696,15 +696,15 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
 }
 
 /// Bottom sheet for editing an existing expense.
-class _ExpenseEditSheet extends StatefulWidget {
+class _ExpenseEditSheet extends ConsumerStatefulWidget {
   final Expense expense;
   const _ExpenseEditSheet({required this.expense});
 
   @override
-  State<_ExpenseEditSheet> createState() => _ExpenseEditSheetState();
+  ConsumerState<_ExpenseEditSheet> createState() => _ExpenseEditSheetState();
 }
 
-class _ExpenseEditSheetState extends State<_ExpenseEditSheet> {
+class _ExpenseEditSheetState extends ConsumerState<_ExpenseEditSheet> {
   late final _formKey = GlobalKey<FormState>();
   late final _amount =
       TextEditingController(text: widget.expense.amount.toStringAsFixed(2));
@@ -731,7 +731,7 @@ class _ExpenseEditSheetState extends State<_ExpenseEditSheet> {
         ..paymentMethod = _paymentMethod
         ..hasInvoice = _hasInvoice
         ..notes = _notes.text.trim();
-      await context.read<AppState>().api.save('cbexpense', e.id, e.toMap());
+      await ref.read(apiProvider).save('cbexpense', e.id, e.toMap());
       if (mounted) {
         Navigator.pop(context);
         ScaffoldMessenger.of(context)
@@ -784,7 +784,7 @@ class _ExpenseEditSheetState extends State<_ExpenseEditSheet> {
                 child: InputDecorator(
                   decoration: InputDecoration(
                     labelText: L.t('date'),
-                    prefixIcon: const Icon(Icons.calendar_today),
+                    prefixIcon: const Icon(Ph.calendarBlank),
                   ),
                   child: Text(dateFmt.format(_date)),
                 ),
@@ -859,7 +859,7 @@ class _ExpenseEditSheetState extends State<_ExpenseEditSheet> {
               const SizedBox(height: 20),
               ElevatedButton.icon(
                 onPressed: _busy ? null : _save,
-                icon: const Icon(Icons.save),
+                icon: const Icon(Ph.floppyDisk),
                 label: Text(L.t('save')),
               ),
             ],

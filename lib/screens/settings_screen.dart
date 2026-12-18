@@ -1,7 +1,7 @@
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../csv_utils.dart';
 import '../file_picker.dart';
@@ -10,17 +10,18 @@ import '../models/models.dart';
 import '../state/app_state.dart';
 import '../theme/bakery_theme.dart';
 import 'sync_screen.dart';
+import '../core/ph.dart';
 
 /// Settings: CSV import (with column mapping + preview), QuickBooks CSV
 /// export, and staff role management. Manager/owner only (gated in main).
-class SettingsScreen extends StatefulWidget {
+class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
 
   @override
-  State<SettingsScreen> createState() => _SettingsScreenState();
+  ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
 }
 
-class _SettingsScreenState extends State<SettingsScreen> {
+class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   bool _busy = false;
 
   Future<void> _importCsv() async {
@@ -51,7 +52,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _exportQuickBooks() async {
     setState(() => _busy = true);
     try {
-      final api = context.read<AppState>().api;
+      final api = ref.read(apiProvider);
       // Pull everything, two pages of 1000 is plenty for a bakery.
       // NOTE: the search API NPEs on empty terms, so always send at least
       // one term — an id wildcard matches every row.
@@ -109,7 +110,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             child: Column(
               children: [
                 ListTile(
-                  leading: const Icon(Icons.file_upload,
+                  leading: const Icon(Ph.uploadSimple,
                       color: BakeryTheme.terracotta),
                   title: Text(L.t('importCsv')),
                   subtitle: Text(L.t('csvHint')),
@@ -117,14 +118,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 const Divider(height: 1),
                 ListTile(
-                  leading: const Icon(Icons.file_download,
+                  leading: const Icon(Ph.downloadSimple,
                       color: BakeryTheme.terracotta),
                   title: Text(L.t('exportQbo')),
                   onTap: _busy ? null : _exportQuickBooks,
                 ),
                 const Divider(height: 1),
                 ListTile(
-                  leading: const Icon(Icons.sync,
+                  leading: const Icon(Ph.arrowsClockwise,
                       color: BakeryTheme.terracotta),
                   title: Text(L.t('syncLoyverse')),
                   onTap: _busy
@@ -147,14 +148,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
 // --------------------------------------------------------------------- staff
 
-class _StaffSection extends StatefulWidget {
+class _StaffSection extends ConsumerStatefulWidget {
   const _StaffSection();
 
   @override
-  State<_StaffSection> createState() => _StaffSectionState();
+  ConsumerState<_StaffSection> createState() => _StaffSectionState();
 }
 
-class _StaffSectionState extends State<_StaffSection> {
+class _StaffSectionState extends ConsumerState<_StaffSection> {
   List<StaffRole> _staff = [];
   bool _loading = true;
 
@@ -166,17 +167,16 @@ class _StaffSectionState extends State<_StaffSection> {
 
   Future<void> _load() async {
     setState(() => _loading = true);
-    final state = context.read<AppState>();
-    await state.loadStaff();
+    final staff = await loadStaff(ref.read(apiProvider));
     if (!mounted) return;
     setState(() {
-      _staff = List.of(state.staff);
+      _staff = staff;
       _loading = false;
     });
   }
 
   Future<void> _setRole(StaffRole s, String role) async {
-    final api = context.read<AppState>().api;
+    final api = ref.read(apiProvider);
     try {
       await api.save('cbrole', s.id, {...s.toMap(), 'role': role});
       await _load();
@@ -238,7 +238,7 @@ class _StaffSectionState extends State<_StaffSection> {
     final username = usernameCtrl.text.trim();
     if (username.isEmpty) return;
     try {
-      await context.read<AppState>().api.save('cbrole', '', {
+      await ref.read(apiProvider).save('cbrole', '', {
             'username': username,
             'role': role,
             'fullname': nameCtrl.text.trim(),
@@ -273,7 +273,7 @@ class _StaffSectionState extends State<_StaffSection> {
           children: [
             Row(
               children: [
-                const Icon(Icons.groups, color: BakeryTheme.terracotta),
+                const Icon(Ph.usersThree, color: BakeryTheme.terracotta),
                 const SizedBox(width: 8),
                 Text(L.t('staff'),
                     style: const TextStyle(
@@ -281,7 +281,7 @@ class _StaffSectionState extends State<_StaffSection> {
                 const Spacer(),
                 TextButton.icon(
                   onPressed: _addStaff,
-                  icon: const Icon(Icons.person_add, size: 18),
+                  icon: const Icon(Ph.userPlus, size: 18),
                   label: Text(L.t('addStaff')),
                 ),
               ],
@@ -364,7 +364,7 @@ const _hints = <String, List<String>>{
   'notes': ['note', 'nota', 'comment', 'comentario', 'description', 'descripcion'],
 };
 
-class _CsvImportSheet extends StatefulWidget {
+class _CsvImportSheet extends ConsumerStatefulWidget {
   final String fileName;
   final List<String> headers;
   final List<List<String>> rows;
@@ -376,10 +376,10 @@ class _CsvImportSheet extends StatefulWidget {
   });
 
   @override
-  State<_CsvImportSheet> createState() => _CsvImportSheetState();
+  ConsumerState<_CsvImportSheet> createState() => _CsvImportSheetState();
 }
 
-class _CsvImportSheetState extends State<_CsvImportSheet> {
+class _CsvImportSheetState extends ConsumerState<_CsvImportSheet> {
   /// target -> header index, or -1 when unmapped/skipped.
   late final Map<String, int> _mapping = _autoMap();
   bool _busy = false;
@@ -408,8 +408,8 @@ class _CsvImportSheetState extends State<_CsvImportSheet> {
 
   Future<void> _import() async {
     setState(() => _busy = true);
-    final state = context.read<AppState>();
-    final api = state.api;
+    final userId = ref.read(userIdProvider);
+    final api = ref.read(apiProvider);
     final messenger = ScaffoldMessenger.of(context);
     var imported = 0;
     var skipped = 0;
@@ -436,7 +436,7 @@ class _CsvImportSheetState extends State<_CsvImportSheet> {
           paymentMethod: pay,
           paidBy: _cell(r, 'paidby').isNotEmpty
               ? _cell(r, 'paidby')
-              : (state.userId ?? ''),
+              : (userId ?? ''),
           notes: _cell(r, 'notes'),
           needsReview: pay == 'pettycash',
           source: 'csvimport',
@@ -547,7 +547,7 @@ class _CsvImportSheetState extends State<_CsvImportSheet> {
                         width: 18,
                         height: 18,
                         child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Icon(Icons.file_upload),
+                    : const Icon(Ph.uploadSimple),
                 label: Text(
                     '${L.t('import')} (${widget.rows.length})'),
                 style: ElevatedButton.styleFrom(

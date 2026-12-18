@@ -1,4 +1,4 @@
-import 'package:eme_app_circles_bakery/sync_utils.dart';
+import 'package:eme_app_circles_finance/sync_utils.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

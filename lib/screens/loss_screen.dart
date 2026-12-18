@@ -1,20 +1,21 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../l10n/strings.dart';
 import '../models/models.dart';
 import '../state/app_state.dart';
 import '../theme/bakery_theme.dart';
+import '../core/ph.dart';
 
-class LossScreen extends StatefulWidget {
+class LossScreen extends ConsumerStatefulWidget {
   const LossScreen({super.key});
 
   @override
-  State<LossScreen> createState() => _LossScreenState();
+  ConsumerState<LossScreen> createState() => _LossScreenState();
 }
 
-class _LossScreenState extends State<LossScreen> {
+class _LossScreenState extends ConsumerState<LossScreen> {
   final _product = TextEditingController();
   final _quantity = TextEditingController(text: '1');
   final _unit = TextEditingController();
@@ -38,7 +39,7 @@ class _LossScreenState extends State<LossScreen> {
   Future<void> _loadRecent() async {
     setState(() => _loading = true);
     try {
-      final api = context.read<AppState>().api;
+      final api = ref.read(apiProvider);
       final page = await api.search('cbloss',
           terms: [
             {'field': 'date', 'operation': 'matches', 'value': '*'}
@@ -72,7 +73,7 @@ class _LossScreenState extends State<LossScreen> {
         estimatedValue: double.tryParse(_value.text.replaceAll(',', '.')) ?? 0,
         notes: _notes.text.trim(),
       );
-      await context.read<AppState>().api.save('cbloss', '', loss.toMap());
+      await ref.read(apiProvider).save('cbloss', '', loss.toMap());
       if (mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(L.t('savedLoss'))));
@@ -126,7 +127,7 @@ class _LossScreenState extends State<LossScreen> {
                       child: InputDecorator(
                         decoration: InputDecoration(
                           labelText: L.t('date'),
-                          prefixIcon: const Icon(Icons.calendar_today),
+                          prefixIcon: const Icon(Ph.calendarBlank),
                         ),
                         child: Text(dateFmt.format(_date)),
                       ),
@@ -136,7 +137,7 @@ class _LossScreenState extends State<LossScreen> {
                       value: _location,
                       decoration: InputDecoration(
                         labelText: L.t('location'),
-                        prefixIcon: const Icon(Icons.store),
+                        prefixIcon: const Icon(Ph.storefront),
                       ),
                       items: Labels.location.keys
                           .map((id) => DropdownMenuItem(
@@ -150,7 +151,7 @@ class _LossScreenState extends State<LossScreen> {
                       controller: _product,
                       decoration: InputDecoration(
                         labelText: L.t('product'),
-                        prefixIcon: const Icon(Icons.cake),
+                        prefixIcon: const Icon(Ph.cake),
                       ),
                       textCapitalization: TextCapitalization.sentences,
                     ),
@@ -180,7 +181,7 @@ class _LossScreenState extends State<LossScreen> {
                       value: _reason,
                       decoration: InputDecoration(
                         labelText: L.t('reason'),
-                        prefixIcon: const Icon(Icons.delete_outline),
+                        prefixIcon: const Icon(Ph.trash),
                       ),
                       items: Labels.lossReason.keys
                           .map((id) => DropdownMenuItem(
@@ -194,7 +195,7 @@ class _LossScreenState extends State<LossScreen> {
                       controller: _value,
                       decoration: InputDecoration(
                         labelText: L.t('estimatedValue'),
-                        prefixIcon: const Icon(Icons.attach_money),
+                        prefixIcon: const Icon(Ph.currencyDollar),
                       ),
                       keyboardType: const TextInputType.numberWithOptions(
                           decimal: true),
@@ -209,7 +210,7 @@ class _LossScreenState extends State<LossScreen> {
                     const SizedBox(height: 20),
                     ElevatedButton.icon(
                       onPressed: _busy ? null : _save,
-                      icon: const Icon(Icons.save),
+                      icon: const Icon(Ph.floppyDisk),
                       label: Text(L.t('save')),
                     ),
                   ],
@@ -246,7 +247,7 @@ class _LossScreenState extends State<LossScreen> {
                   child: ListTile(
                     leading: const CircleAvatar(
                       backgroundColor: BakeryTheme.crust,
-                      child: Icon(Icons.delete_outline,
+                      child: Icon(Ph.trash,
                           color: BakeryTheme.brown),
                     ),
                     title: Text(

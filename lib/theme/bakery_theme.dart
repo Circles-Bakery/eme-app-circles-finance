@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Warm bakery palette: cream backgrounds, terracotta primary, brown text.
 class BakeryTheme {

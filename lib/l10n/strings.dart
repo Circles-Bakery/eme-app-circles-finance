@@ -24,6 +24,8 @@ class L {
       'en': 'We email you a 6-digit code.',
     },
     'username': {'es': 'Usuario', 'en': 'Username'},
+    'email': {'es': 'Correo electrónico', 'en': 'Email'},
+    'noAccount': {'es': 'No hay una cuenta con este correo.', 'en': 'No account found for this email.'},
     'sendCode': {'es': 'Enviar código', 'en': 'Send code'},
     'codeSent': {'es': 'Código enviado. Revisa tu correo.', 'en': 'Code sent. Check your email.'},
     'code': {'es': 'Código', 'en': 'Code'},

@@ -1,7 +1,7 @@
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../csv_utils.dart';
 import '../file_picker.dart';
@@ -11,6 +11,7 @@ import '../state/app_state.dart';
 import '../sync_utils.dart';
 import '../theme/bakery_theme.dart';
 import '../token_store.dart';
+import '../core/ph.dart';
 
 /// Loyverse sales sync (manager/owner only, opened from Settings).
 ///
@@ -20,14 +21,14 @@ import '../token_store.dart';
 ///    re-importing the same export never duplicates sales.
 ///  - API sync (future): token field is wired to localStorage now; the
 ///    actual API calls land when a token is available.
-class SyncScreen extends StatefulWidget {
+class SyncScreen extends ConsumerStatefulWidget {
   const SyncScreen({super.key});
 
   @override
-  State<SyncScreen> createState() => _SyncScreenState();
+  ConsumerState<SyncScreen> createState() => _SyncScreenState();
 }
 
-class _SyncScreenState extends State<SyncScreen> {
+class _SyncScreenState extends ConsumerState<SyncScreen> {
   bool _busy = false;
 
   Future<void> _importCsv() async {
@@ -79,7 +80,7 @@ class _SyncScreenState extends State<SyncScreen> {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Icon(Icons.info_outline,
+                  const Icon(Ph.info,
                       color: BakeryTheme.terracotta, size: 20),
                   const SizedBox(width: 8),
                   Expanded(
@@ -95,7 +96,7 @@ class _SyncScreenState extends State<SyncScreen> {
             child: Column(
               children: [
                 ListTile(
-                  leading: const Icon(Icons.cloud_upload,
+                  leading: const Icon(Ph.cloudArrowUp,
                       color: BakeryTheme.terracotta),
                   title: Text(L.t('importCsv')),
                   subtitle: Text(L.t('csvHint')),
@@ -103,7 +104,7 @@ class _SyncScreenState extends State<SyncScreen> {
                 ),
                 const Divider(height: 1),
                 ListTile(
-                  leading: const Icon(Icons.api,
+                  leading: const Icon(Ph.plugs,
                       color: BakeryTheme.brownSoft),
                   title: Text(L.t('syncNow')),
                   subtitle: Text(L.t('notAvailable')),
@@ -122,14 +123,14 @@ class _SyncScreenState extends State<SyncScreen> {
 
 // ------------------------------------------------------------- API token
 
-class _ApiTokenSection extends StatefulWidget {
+class _ApiTokenSection extends ConsumerStatefulWidget {
   const _ApiTokenSection();
 
   @override
-  State<_ApiTokenSection> createState() => _ApiTokenSectionState();
+  ConsumerState<_ApiTokenSection> createState() => _ApiTokenSectionState();
 }
 
-class _ApiTokenSectionState extends State<_ApiTokenSection> {
+class _ApiTokenSectionState extends ConsumerState<_ApiTokenSection> {
   late final TextEditingController _ctrl =
       TextEditingController(text: loadLoyverseToken());
 
@@ -159,7 +160,7 @@ class _ApiTokenSectionState extends State<_ApiTokenSection> {
           children: [
             Row(
               children: [
-                const Icon(Icons.key, color: BakeryTheme.terracotta),
+                const Icon(Ph.key, color: BakeryTheme.terracotta),
                 const SizedBox(width: 8),
                 Text(L.t('apiToken'),
                     style: const TextStyle(
@@ -225,7 +226,7 @@ const _saleHints = <String, List<String>>{
   'location': ['location', 'sucursal', 'tienda', 'store', 'branch', 'sede'],
 };
 
-class _LoyverseImportSheet extends StatefulWidget {
+class _LoyverseImportSheet extends ConsumerStatefulWidget {
   final String fileName;
   final List<String> headers;
   final List<List<String>> rows;
@@ -237,10 +238,10 @@ class _LoyverseImportSheet extends StatefulWidget {
   });
 
   @override
-  State<_LoyverseImportSheet> createState() => _LoyverseImportSheetState();
+  ConsumerState<_LoyverseImportSheet> createState() => _LoyverseImportSheetState();
 }
 
-class _LoyverseImportSheetState extends State<_LoyverseImportSheet> {
+class _LoyverseImportSheetState extends ConsumerState<_LoyverseImportSheet> {
   late final Map<String, int> _mapping = _autoMap();
   bool _busy = false;
 
@@ -268,7 +269,7 @@ class _LoyverseImportSheetState extends State<_LoyverseImportSheet> {
 
   Future<void> _sync() async {
     setState(() => _busy = true);
-    final api = context.read<AppState>().api;
+    final api = ref.read(apiProvider);
     final messenger = ScaffoldMessenger.of(context);
 
     // Existing sales, keyed by date+register for upsert.
@@ -393,7 +394,7 @@ class _LoyverseImportSheetState extends State<_LoyverseImportSheet> {
                         width: 18,
                         height: 18,
                         child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Icon(Icons.sync),
+                    : const Icon(Ph.arrowsClockwise),
                 label: Text('${L.t('syncNow')} (${widget.rows.length})'),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: BakeryTheme.terracotta,

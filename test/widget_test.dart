@@ -1,8 +1,20 @@
-import 'package:flutter/material.dart';
+import 'package:eme_app_sdk/eme_app_sdk.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:eme_app_circles_bakery/l10n/strings.dart';
-import 'package:eme_app_circles_bakery/theme/bakery_theme.dart';
+import 'package:eme_app_circles_finance/l10n/strings.dart';
+import 'package:eme_app_circles_finance/screens/login_screen.dart';
+import 'package:eme_app_circles_finance/theme/bakery_theme.dart';
+
+/// Signed-out auth state that never touches the network or key store.
+class _SignedOut extends AuthNotifier {
+  _SignedOut() : super(authService: AuthService(baseUrl: 'http://localhost'));
+  @override
+  Future<void> checkAuthSession() async {
+    state = const AuthState(status: AuthStatus.unauthenticated);
+  }
+}
 
 void main() {
   testWidgets('login screen renders at phone size', (tester) async {
@@ -11,14 +23,17 @@ void main() {
     addTearDown(tester.view.reset);
 
     await tester.pumpWidget(
-      MaterialApp(
-        theme: BakeryTheme.light(),
-        home: Scaffold(
-          body: Text(L.t('loginTitle')),
+      ProviderScope(
+        overrides: [authProvider.overrideWith((ref) => _SignedOut())],
+        child: MaterialApp(
+          theme: BakeryTheme.light(),
+          home: const LoginScreen(),
         ),
       ),
     );
+    await tester.pump();
     expect(find.text(L.t('loginTitle')), findsOneWidget);
+    expect(find.text(L.t('sendCode')), findsOneWidget);
   });
 
   test('bilingual labels resolve in both languages', () {

@@ -1,66 +1,56 @@
-import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:eme_app_sdk/eme_app_sdk.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../api/mediadb_api.dart';
 import '../l10n/strings.dart';
 import '../state/app_state.dart';
 import '../theme/bakery_theme.dart';
+import '../core/ph.dart';
 
-class LoginScreen extends StatefulWidget {
+/// Email-code sign-in through `eme_app_sdk`: the SDK registers this device's
+/// key on [AuthNotifier.loginWithCode] and signs every later request.
+class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
 
   @override
-  State<LoginScreen> createState() => _LoginScreenState();
+  ConsumerState<LoginScreen> createState() => _LoginScreenState();
 }
 
-class _LoginScreenState extends State<LoginScreen> {
+class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _user = TextEditingController();
   final _code = TextEditingController();
-  bool _codeSent = false;
-  bool _busy = false;
-  String? _error;
-  String _resolvedUser = '';
 
-  Future<void> _sendCode() async {
-    final account = _user.text.trim();
-    if (account.isEmpty) return;
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
-    try {
-      _resolvedUser = await context.read<AppState>().api.sendLoginCode(account);
-      setState(() => _codeSent = true);
-    } on AuthException catch (e) {
-      setState(() => _error = e.message);
-    } catch (e) {
-      setState(() => _error = '${L.t('loginError')} ($e)');
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
+  @override
+  void dispose() {
+    _user.dispose();
+    _code.dispose();
+    super.dispose();
   }
 
-  Future<void> _signIn() async {
+  void _sendCode() {
+    final email = _user.text.trim();
+    if (email.isEmpty) return;
+    ref.read(authProvider.notifier).sendUserCode(email: email);
+  }
+
+  void _signIn() {
     final code = _code.text.trim();
     if (code.isEmpty) return;
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
-    try {
-      await context
-          .read<AppState>()
-          .signIn(_resolvedUser.isEmpty ? _user.text.trim() : _resolvedUser, code);
-    } catch (e) {
-      setState(() => _error = '${L.t('loginError')} ($e)');
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
+    final auth = ref.read(authProvider);
+    ref
+        .read(authProvider.notifier)
+        .loginWithCode(email: auth.email ?? _user.text.trim(), code: code);
   }
 
   @override
   Widget build(BuildContext context) {
-    final state = context.watch<AppState>();
+    final auth = ref.watch(authProvider);
+    final lang = ref.watch(languageProvider);
+    final codeSent = auth.isCodeSent;
+    final busy = auth.isLoading;
+    final error = auth.status == AuthStatus.needRegistration
+        ? L.t('noAccount')
+        : auth.errorMessage;
     return Scaffold(
       body: Center(
         child: SingleChildScrollView(
@@ -78,7 +68,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     'assets/logo.png',
                     height: 96,
                     errorBuilder: (_, __, ___) => const Icon(
-                        Icons.bakery_dining,
+                        Ph.bread,
                         size: 64,
                         color: BakeryTheme.terracotta),
                   ),
@@ -103,17 +93,19 @@ class _LoginScreenState extends State<LoginScreen> {
                 TextField(
                   controller: _user,
                   decoration: InputDecoration(
-                    labelText: L.t('username'),
-                    prefixIcon: const Icon(Icons.person),
+                    labelText: L.t('email'),
+                    prefixIcon: const Icon(Ph.envelope),
                   ),
                   textInputAction: TextInputAction.next,
+                  keyboardType: TextInputType.emailAddress,
+                  enabled: !codeSent,
                   autocorrect: false,
                 ),
                 const SizedBox(height: 12),
-                if (!_codeSent)
+                if (!codeSent)
                   ElevatedButton.icon(
-                    onPressed: _busy ? null : _sendCode,
-                    icon: const Icon(Icons.mail),
+                    onPressed: busy ? null : _sendCode,
+                    icon: const Icon(Ph.envelopeSimple),
                     label: Text(L.t('sendCode')),
                   )
                 else ...[
@@ -126,29 +118,30 @@ class _LoginScreenState extends State<LoginScreen> {
                     controller: _code,
                     decoration: InputDecoration(
                       labelText: L.t('code'),
-                      prefixIcon: const Icon(Icons.pin),
+                      prefixIcon: const Icon(Ph.password),
                     ),
                     keyboardType: TextInputType.number,
                     autocorrect: false,
                   ),
                   const SizedBox(height: 12),
                   ElevatedButton.icon(
-                    onPressed: _busy ? null : _signIn,
-                    icon: const Icon(Icons.login),
+                    onPressed: busy ? null : _signIn,
+                    icon: const Icon(Ph.signIn),
                     label: Text(L.t('signIn')),
                   ),
                 ],
-                if (_error != null) ...[
+                if (error != null) ...[
                   const SizedBox(height: 12),
-                  Text(_error!, style: const TextStyle(color: BakeryTheme.red)),
+                  Text(error, style: const TextStyle(color: BakeryTheme.red)),
                 ],
                 const SizedBox(height: 16),
                 Align(
                   alignment: Alignment.centerRight,
                   child: TextButton(
-                    onPressed: () => state.setLanguage(
-                        state.lang == L.es ? L.en : L.es),
-                    child: Text(state.lang == L.es ? 'English' : 'Español'),
+                    onPressed: () => ref
+                        .read(languageProvider.notifier)
+                        .set(lang == L.es ? L.en : L.es),
+                    child: Text(lang == L.es ? 'English' : 'Español'),
                   ),
                 ),
               ],
