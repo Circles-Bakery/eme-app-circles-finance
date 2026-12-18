@@ -6,6 +6,7 @@ import '../l10n/strings.dart';
 import '../models/models.dart';
 import '../state/app_state.dart';
 import '../theme/bakery_theme.dart';
+import '../core/desktop.dart';
 import '../core/ph.dart';
 
 /// Manager/owner review queue: expenses flagged "needs review" (petty cash
@@ -94,17 +95,18 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     final dateFmt = DateFormat('d MMM yyyy', L.lang);
     final moneyFmt = NumberFormat.currency(locale: L.lang == L.es ? 'es_MX' : 'en_US', symbol: '\$');
 
-    return RefreshIndicator(
+    return PageBody(
+      title: L.t('reviewTitle'),
       onRefresh: _load,
-      child: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Text(L.t('reviewTitle'),
-              style: const TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w700,
-                  color: BakeryTheme.brown)),
-          const SizedBox(height: 4),
+      children: [
+          if (!isDesktop(context)) ...[
+            Text(L.t('reviewTitle'),
+                style: const TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w700,
+                    color: BakeryTheme.brown)),
+            const SizedBox(height: 4),
+          ],
           Text(L.t('reviewHint'),
               style: const TextStyle(color: BakeryTheme.brownSoft, fontSize: 13)),
           const SizedBox(height: 16),
@@ -152,11 +154,23 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
                 ),
               ),
             )
-          else ...[
-            for (final e in _pending) _buildCard(e, dateFmt, moneyFmt),
-          ],
-        ],
-      ),
+          else
+            // As many columns of approval cards as fit.
+            LayoutBuilder(builder: (context, box) {
+              final columns = (box.maxWidth / 420).floor().clamp(1, 3);
+              final width = (box.maxWidth - 12 * (columns - 1)) / columns;
+              return Wrap(
+                spacing: 12,
+                children: [
+                  for (final e in _pending)
+                    SizedBox(
+                      width: width,
+                      child: _buildCard(e, dateFmt, moneyFmt),
+                    ),
+                ],
+              );
+            }),
+      ],
     );
   }
 
@@ -284,6 +298,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     showDialog<void>(
       context: context,
       builder: (ctx) => Dialog(
+        constraints: const BoxConstraints(maxWidth: 900),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [

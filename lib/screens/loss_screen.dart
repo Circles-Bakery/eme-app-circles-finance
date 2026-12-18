@@ -6,6 +6,7 @@ import '../l10n/strings.dart';
 import '../models/models.dart';
 import '../state/app_state.dart';
 import '../theme/bakery_theme.dart';
+import '../core/desktop.dart';
 import '../core/ph.dart';
 
 class LossScreen extends ConsumerStatefulWidget {
@@ -97,13 +98,9 @@ class _LossScreenState extends ConsumerState<LossScreen> {
   @override
   Widget build(BuildContext context) {
     final dateFmt = DateFormat('d MMM yyyy', L.lang);
-    return Scaffold(
-      body: RefreshIndicator(
-        onRefresh: _loadRecent,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-          children: [
-            Card(
+    final form = SubmitShortcut(
+      onSubmit: _busy ? null : _save,
+      child: Card(
               child: Padding(
                 padding: const EdgeInsets.all(16),
                 child: Column(
@@ -217,30 +214,35 @@ class _LossScreenState extends ConsumerState<LossScreen> {
                 ),
               ),
             ),
-            const SizedBox(height: 16),
-            Text(L.t('recentLosses'),
-                style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                    color: BakeryTheme.brown)),
-            const SizedBox(height: 8),
-            if (_loading)
-              const Center(
-                  child: Padding(
-                padding: EdgeInsets.all(24),
-                child: CircularProgressIndicator(),
-              ))
-            else if (_recent.isEmpty)
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Text(L.t('noLosses'),
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(color: BakeryTheme.brownSoft)),
-                ),
-              )
-            else
-              ..._recent.map((row) {
+    );
+    final recent = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(L.t('recentLosses'),
+            style: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+                color: BakeryTheme.brown)),
+        const SizedBox(height: 8),
+        if (_loading)
+          const Center(
+              child: Padding(
+            padding: EdgeInsets.all(24),
+            child: CircularProgressIndicator(),
+          ))
+        else if (_recent.isEmpty)
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(L.t('noLosses'),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: BakeryTheme.brownSoft)),
+            ),
+          )
+        else if (isDesktop(context))
+          _buildRecentTable()
+        else
+          ..._recent.map((row) {
                 final l = Loss.fromMap(row['id'].toString(), row);
                 final fmt = DateFormat('d MMM', L.lang);
                 return Card(
@@ -263,9 +265,48 @@ class _LossScreenState extends ConsumerState<LossScreen> {
                   ),
                 );
               }),
-          ],
-        ),
+      ],
+    );
+
+    return Scaffold(
+      body: PageBody(
+        title: L.t('navLosses'),
+        onRefresh: _loadRecent,
+        children: [SplitView(leftWidth: 360, left: form, right: recent)],
       ),
+    );
+  }
+
+  Widget _buildRecentTable() {
+    final fmt = DateFormat('d MMM', L.lang);
+    return TableCard(
+      columns: [
+        DataColumn(label: Text(L.t('date'))),
+        DataColumn(label: Text(L.t('product'))),
+        DataColumn(label: Text(L.t('quantity')), numeric: true),
+        DataColumn(label: Text(L.t('location'))),
+        DataColumn(label: Text(L.t('reason'))),
+        DataColumn(label: Text(L.t('estimatedValue')), numeric: true),
+      ],
+      rows: [
+        for (final row in _recent)
+          () {
+            final l = Loss.fromMap(row['id'].toString(), row);
+            final qty = l.quantity == l.quantity.roundToDouble()
+                ? l.quantity.toStringAsFixed(0)
+                : l.quantity.toString();
+            return DataRow(cells: [
+              DataCell(Text(fmt.format(l.date))),
+              DataCell(Text(l.product)),
+              DataCell(Text('$qty ${l.unit}'.trim())),
+              DataCell(Text(Labels.pick(Labels.location, l.location))),
+              DataCell(Text(Labels.pick(Labels.lossReason, l.reason))),
+              DataCell(Text(l.estimatedValue > 0
+                  ? '\$${l.estimatedValue.toStringAsFixed(2)}'
+                  : '—')),
+            ]);
+          }(),
+      ],
     );
   }
 }

@@ -10,6 +10,7 @@ import '../l10n/strings.dart';
 import '../models/models.dart';
 import '../state/app_state.dart';
 import '../theme/bakery_theme.dart';
+import '../core/desktop.dart';
 import '../core/ph.dart';
 
 /// Cash & operations dashboard: KPIs vs previous period, revenue vs expenses,
@@ -380,13 +381,12 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
     final hasData = _expenses.isNotEmpty || _sales.isNotEmpty || _losses.isNotEmpty;
 
-    return RefreshIndicator(
-      color: BakeryTheme.terracotta,
+    return PageBody(
+      title: L.t('navDashboard'),
       onRefresh: _load,
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-        children: [
-          // Logo, top-left of the dashboard.
+      children: [
+        // The sidebar carries the logo on desktop.
+        if (!isDesktop(context)) ...[
           Align(
             alignment: Alignment.centerLeft,
             child: Image.asset(
@@ -397,31 +397,50 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             ),
           ),
           const SizedBox(height: 8),
-          _filterBar(),
-          const SizedBox(height: 8),
-          if (!hasData)
-            _emptyCard()
-          else ...[
-            _kpiRow(),
-            const SizedBox(height: 4),
-            _revenueVsExpensesChart(),
-            const SizedBox(height: 4),
-            _categoryChart(),
-            const SizedBox(height: 4),
-            _topVendorsCard(),
-            const SizedBox(height: 4),
-            _locationCard(),
-            if (_losses.isNotEmpty) ...[
-              const SizedBox(height: 4),
-              _lossesChart(),
-            ],
-            const SizedBox(height: 4),
-            _forecastCard(),
-            const SizedBox(height: 4),
-            _alertsCard(),
-          ],
         ],
-      ),
+        _filterBar(),
+        const SizedBox(height: 8),
+        if (!hasData) _emptyCard() else ...[_kpiRow(), const SizedBox(height: 4), _cards()],
+      ],
+    );
+  }
+
+  /// Chart beside alerts, then the breakdowns in two columns; one column
+  /// (alerts last) when there is not enough width.
+  Widget _cards() {
+    return LayoutBuilder(
+      builder: (context, box) {
+        final breakdowns = <Widget>[
+          _categoryChart(),
+          _topVendorsCard(),
+          _locationCard(),
+          if (_losses.isNotEmpty) _lossesChart(),
+          _forecastCard(),
+        ];
+        Widget column(Iterable<Widget> cards) => Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [...cards],
+            );
+        if (box.maxWidth < 860) {
+          return column(
+              [_revenueVsExpensesChart(), ...breakdowns, _alertsCard()]);
+        }
+        Widget row(Widget left, Widget right, {int leftFlex = 1}) => Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(flex: leftFlex, child: left),
+                const SizedBox(width: 8),
+                Expanded(child: right),
+              ],
+            );
+        return column([
+          row(_revenueVsExpensesChart(), _alertsCard(), leftFlex: 2),
+          row(
+            column([for (var i = 0; i < breakdowns.length; i += 2) breakdowns[i]]),
+            column([for (var i = 1; i < breakdowns.length; i += 2) breakdowns[i]]),
+          ),
+        ]);
+      },
     );
   }
 
@@ -434,84 +453,99 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       _Range.last30: L.t('last30'),
       _Range.custom: L.t('custom'),
     };
+
+    Widget heading(IconData icon, String text) => Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 18, color: BakeryTheme.brownSoft),
+            const SizedBox(width: 6),
+            Text(text,
+                style: const TextStyle(
+                    fontWeight: FontWeight.w600, color: BakeryTheme.brown)),
+          ],
+        );
+
+    final rangeChips = Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        for (final e in ranges.entries)
+          ChoiceChip(
+            label: Text(e.value),
+            selected: _range == e.key,
+            onSelected: (_) {
+              setState(() => _range = e.key);
+              if (e.key == _Range.custom && _customFrom == null) {
+                _pickCustomRange();
+              } else {
+                _load();
+              }
+            },
+          ),
+        if (_range == _Range.custom)
+          TextButton.icon(
+            icon: const Icon(Ph.calendarPlus, size: 18),
+            label:
+                Text(_customLabel(), style: const TextStyle(fontSize: 13)),
+            onPressed: _pickCustomRange,
+          ),
+      ],
+    );
+
+    final locationChips = Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        for (final id in ['', ...Labels.location.keys])
+          ChoiceChip(
+            label: Text(id.isEmpty
+                ? L.t('allLocations')
+                : Labels.pick(Labels.location, id)),
+            selected: _location == id,
+            onSelected: (_) {
+              setState(() => _location = id);
+              _load();
+            },
+          ),
+      ],
+    );
+
+    final dateGroup = [
+      heading(Ph.calendarBlank, L.t('dateRange')),
+      const SizedBox(height: 8),
+      rangeChips,
+    ];
+    final locationGroup = [
+      heading(Ph.storefront, L.t('location')),
+      const SizedBox(height: 8),
+      locationChips,
+    ];
+
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                const Icon(Ph.calendarBlank, size: 18, color: BakeryTheme.brownSoft),
-                const SizedBox(width: 6),
-                Text(L.t('dateRange'),
-                    style: const TextStyle(
-                        fontWeight: FontWeight.w600, color: BakeryTheme.brown)),
-                const Spacer(),
-                if (_range == _Range.custom)
-                  TextButton.icon(
-                    icon: const Icon(Ph.calendarPlus, size: 18),
-                    label: Text(_customLabel(),
-                        style: const TextStyle(fontSize: 13)),
-                    onPressed: _pickCustomRange,
-                  ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              children: [
-                for (final e in ranges.entries)
-                  ChoiceChip(
-                    label: Text(e.value),
-                    selected: _range == e.key,
-                    onSelected: (_) {
-                      setState(() => _range = e.key);
-                      if (e.key == _Range.custom && _customFrom == null) {
-                        _pickCustomRange();
-                      } else {
-                        _load();
-                      }
-                    },
-                  ),
-              ],
-            ),
-            const Divider(height: 20),
-            Row(
-              children: [
-                const Icon(Ph.storefront, size: 18, color: BakeryTheme.brownSoft),
-                const SizedBox(width: 6),
-                Text(L.t('location'),
-                    style: const TextStyle(
-                        fontWeight: FontWeight.w600, color: BakeryTheme.brown)),
-                const Spacer(),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              children: [
-                ChoiceChip(
-                  label: Text(L.t('allLocations')),
-                  selected: _location.isEmpty,
-                  onSelected: (_) {
-                    setState(() => _location = '');
-                    _load();
-                  },
-                ),
-                for (final e in Labels.location.entries)
-                  ChoiceChip(
-                    label: Text(Labels.pick(Labels.location, e.key)),
-                    selected: _location == e.key,
-                    onSelected: (_) {
-                      setState(() => _location = e.key);
-                      _load();
-                    },
-                  ),
-              ],
-            ),
-          ],
-        ),
+        child: isDesktop(context)
+            ? Wrap(
+                spacing: 32,
+                runSpacing: 12,
+                children: [
+                  for (final group in [dateGroup, locationGroup])
+                    Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: group,
+                    ),
+                ],
+              )
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ...dateGroup,
+                  const Divider(height: 20),
+                  ...locationGroup,
+                ],
+              ),
       ),
     );
   }
@@ -639,15 +673,18 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     final grouped = buckets.length > 31 ? _weeklyBuckets(buckets) : buckets;
     final labelFmt = DateFormat(grouped.length > 14 ? 'd MMM' : 'd MMM', L.lang);
 
-    const barWidth = 14.0;
-
     return _sectionCard(
       title: L.t('revenueVsExpenses'),
       child: Column(
         children: [
           SizedBox(
-            height: 200,
-            child: BarChart(
+            height: isDesktop(context) ? 300 : 200,
+            child: LayoutBuilder(builder: (context, box) {
+            // Two bars per bucket must fit beside the 44px value axis.
+            final slot = (box.maxWidth - 44) / grouped.length;
+            final barWidth = ((slot - 6) / 2).clamp(2.0, 22.0);
+            final labels = math.max(1, (box.maxWidth / 80).floor());
+            return BarChart(
               BarChartData(
                 alignment: BarChartAlignment.spaceAround,
                 maxY: _maxOf(grouped) * 1.15,
@@ -689,7 +726,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                           return const SizedBox.shrink();
                         }
                         // Thin out labels on wide ranges.
-                        final step = (grouped.length / 6).ceil();
+                        final step = (grouped.length / labels).ceil();
                         if (i % step != 0) return const SizedBox.shrink();
                         return SideTitleWidget(
                           meta: meta,
@@ -733,7 +770,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                     ),
                 ],
               ),
-            ),
+            );
+            }),
           ),
           const SizedBox(height: 8),
           Row(

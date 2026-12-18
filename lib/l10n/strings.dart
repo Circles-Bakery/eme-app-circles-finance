@@ -159,6 +159,8 @@ class L {
     'approvedBy': {'es': 'Aprobado por', 'en': 'Approved by'},
     'viewReceipt': {'es': 'Ver recibo', 'en': 'View receipt'},
     'nothingToReview': {'es': 'Nada por revisar. ¡Bien!', 'en': 'Nothing to review. Nice!'},
+    'refresh': {'es': 'Actualizar', 'en': 'Refresh'},
+    'status': {'es': 'Estado', 'en': 'Status'},
     'retry': {'es': 'Reintentar', 'en': 'Retry'},
     'close': {'es': 'Cerrar', 'en': 'Close'},
 

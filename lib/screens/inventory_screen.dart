@@ -6,6 +6,7 @@ import '../l10n/strings.dart';
 import '../models/models.dart';
 import '../state/app_state.dart';
 import '../theme/bakery_theme.dart';
+import '../core/desktop.dart';
 import '../core/ph.dart';
 
 /// Simple stock tracker (stage 6): items with current stock + low-stock
@@ -74,20 +75,16 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
   }
 
   Future<void> _editItem([InventoryItem? existing]) async {
-    final saved = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.white,
+    final saved = await showPanel<bool>(
+      context,
       builder: (_) => _ItemSheet(item: existing),
     );
     if (saved == true) _load();
   }
 
   Future<void> _recordMove(InventoryItem item) async {
-    final saved = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.white,
+    final saved = await showPanel<bool>(
+      context,
       builder: (_) => _MoveSheet(item: item),
     );
     if (saved == true) _load();
@@ -164,87 +161,158 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
     }
 
     final low = _items.where((i) => i.isLow).toList();
+    final desktop = isDesktop(context);
 
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _editItem(),
-        backgroundColor: BakeryTheme.terracotta,
-        foregroundColor: Colors.white,
-        icon: const Icon(Ph.plus),
-        label: Text(L.t('addItem')),
-      ),
-      body: RefreshIndicator(
-        color: BakeryTheme.terracotta,
-        onRefresh: _load,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 88),
-          children: [
-          if (low.isNotEmpty) ...[
-            Card(
-              color: BakeryTheme.amber.withValues(alpha: 0.15),
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Row(
-                  children: [
-                    const Icon(Ph.warning,
-                        color: BakeryTheme.amber, size: 20),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        '${low.length} ${L.t('alertLowStock').toLowerCase()}: '
-                        '${low.map((i) => i.name).join(', ')}',
-                        style: const TextStyle(
-                            fontSize: 13, color: BakeryTheme.brown),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 8),
-          ],
-          if (_items.isEmpty)
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  children: [
-                    const Icon(Ph.package,
-                        size: 48, color: BakeryTheme.brownSoft),
-                    const SizedBox(height: 12),
-                    Text(L.t('noItems'),
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                            color: BakeryTheme.brownSoft)),
-                  ],
-                ),
-              ),
-            )
-          else
-            for (final item in _items) _itemCard(item),
-          const SizedBox(height: 16),
-          if (_moves.isNotEmpty) ...[
-            Text(L.t('recentMoves'),
-                style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: BakeryTheme.brown)),
-            const SizedBox(height: 8),
-            Card(
-              child: Column(
+    final stock = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (low.isNotEmpty) ...[
+          Card(
+            color: BakeryTheme.amber.withValues(alpha: 0.15),
+            elevation: 0, // a shadow would show through the tint
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Row(
                 children: [
-                  for (var i = 0; i < _moves.length; i++) ...[
-                    if (i > 0) const Divider(height: 1),
-                    _moveTile(_moves[i]),
-                  ],
+                  const Icon(Ph.warning, color: BakeryTheme.amber, size: 20),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      '${low.length} ${L.t('alertLowStock').toLowerCase()}: '
+                      '${low.map((i) => i.name).join(', ')}',
+                      style: const TextStyle(
+                          fontSize: 13, color: BakeryTheme.brown),
+                    ),
+                  ),
                 ],
               ),
             ),
-          ],
+          ),
+          const SizedBox(height: 8),
         ],
+        if (_items.isEmpty)
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                children: [
+                  const Icon(Ph.package,
+                      size: 48, color: BakeryTheme.brownSoft),
+                  const SizedBox(height: 12),
+                  Text(L.t('noItems'),
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: BakeryTheme.brownSoft)),
+                ],
+              ),
+            ),
+          )
+        else if (desktop)
+          _itemTable()
+        else
+          for (final item in _items) _itemCard(item),
+      ],
+    );
+
+    final moves = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (_moves.isNotEmpty) ...[
+          Text(L.t('recentMoves'),
+              style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: BakeryTheme.brown)),
+          const SizedBox(height: 8),
+          Card(
+            child: Column(
+              children: [
+                for (var i = 0; i < _moves.length; i++) ...[
+                  if (i > 0) const Divider(height: 1),
+                  _moveTile(_moves[i]),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
+
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      floatingActionButton: desktop
+          ? null
+          : FloatingActionButton.extended(
+              onPressed: () => _editItem(),
+              backgroundColor: BakeryTheme.terracotta,
+              foregroundColor: Colors.white,
+              icon: const Icon(Ph.plus),
+              label: Text(L.t('addItem')),
+            ),
+      body: PageBody(
+        title: L.t('navInventory'),
+        onRefresh: _load,
+        compactBottom: 88,
+        actions: [
+          ElevatedButton.icon(
+            onPressed: () => _editItem(),
+            icon: const Icon(Ph.plus),
+            label: Text(L.t('addItem')),
+          ),
+        ],
+        children: [SplitView(rightWidth: 340, left: stock, right: moves)],
       ),
-      ),
+    );
+  }
+
+  Widget _itemTable() {
+    return TableCard(
+      columns: [
+        DataColumn(label: Text(L.t('itemName'))),
+        DataColumn(label: Text(L.t('currentStock')), numeric: true),
+        DataColumn(label: Text(L.t('location'))),
+        DataColumn(label: Text(L.t('status'))),
+        const DataColumn(label: SizedBox.shrink()),
+      ],
+      rows: [
+        for (final item in _items)
+          DataRow(
+            onSelectChanged: (_) => _showItemDetail(item),
+            cells: [
+              DataCell(Text(item.name,
+                  style: const TextStyle(fontWeight: FontWeight.w600))),
+              DataCell(Text('${_fmt(item.currentStock)} ${item.unit}')),
+              DataCell(Text(Labels.pick(Labels.location, item.location))),
+              DataCell(item.isLow
+                  ? Text(L.t('lowStock'),
+                      style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: BakeryTheme.red))
+                  : const SizedBox.shrink()),
+              DataCell(Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    tooltip: L.t('recordMove'),
+                    icon: const Icon(Ph.plusCircle,
+                        size: 18, color: BakeryTheme.terracotta),
+                    onPressed: () => _recordMove(item),
+                  ),
+                  IconButton(
+                    tooltip: L.t('editItem'),
+                    icon: const Icon(Ph.pencilSimple, size: 18),
+                    onPressed: () => _editItem(item),
+                  ),
+                  IconButton(
+                    tooltip: L.t('delete'),
+                    icon: const Icon(Ph.trash,
+                        size: 18, color: BakeryTheme.red),
+                    onPressed: () => _deleteItem(item),
+                  ),
+                ],
+              )),
+            ],
+          ),
+      ],
     );
   }
 
@@ -308,9 +376,9 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
   }
 
   void _showItemDetail(InventoryItem item) {
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: Colors.white,
+    showPanel<void>(
+      context,
+      width: 440,
       builder: (ctx) => Padding(
         padding: const EdgeInsets.all(20),
         child: Column(

@@ -97,6 +97,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     prefixIcon: const Icon(Ph.envelope),
                   ),
                   textInputAction: TextInputAction.next,
+                  autofocus: true,
+                  onSubmitted: (_) {
+                    if (!busy) _sendCode();
+                  },
                   keyboardType: TextInputType.emailAddress,
                   enabled: !codeSent,
                   autocorrect: false,
@@ -121,6 +125,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       prefixIcon: const Icon(Ph.password),
                     ),
                     keyboardType: TextInputType.number,
+                    autofocus: true,
+                    onSubmitted: (_) {
+                      if (!busy) _signIn();
+                    },
                     autocorrect: false,
                   ),
                   const SizedBox(height: 12),

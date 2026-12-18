@@ -9,6 +9,7 @@ import '../l10n/strings.dart';
 import '../models/models.dart';
 import '../state/app_state.dart';
 import '../theme/bakery_theme.dart';
+import '../core/desktop.dart';
 import '../core/ph.dart';
 
 class ExpenseScreen extends ConsumerStatefulWidget {
@@ -286,13 +287,8 @@ class _ExpenseScreenState extends ConsumerState<ExpenseScreen> {
     final id = row['id'].toString();
     final e = Expense.fromMap(id, row);
     if (!mounted) return;
-    await showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
+    await showPanel<void>(
+      context,
       builder: (ctx) => _ExpenseEditSheet(expense: e),
     );
     _loadRecent();
@@ -362,8 +358,54 @@ class _ExpenseScreenState extends ConsumerState<ExpenseScreen> {
     final payments = _payments;
     final dateFmt = DateFormat('d MMM yyyy', L.lang);
 
+    final desktop = isDesktop(context);
+    final form = SubmitShortcut(
+      onSubmit: _busy ? null : _save,
+      child: _buildForm(locations, categories, payments, dateFmt),
+    );
+    final recent = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Text(
+              L.t('recentExpenses'),
+              style: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+                color: BakeryTheme.brown,
+              ),
+            ),
+            const Spacer(),
+            if (_recent.isNotEmpty)
+              Text('${_recent.length}',
+                  style: const TextStyle(color: BakeryTheme.brownSoft)),
+          ],
+        ),
+        const SizedBox(height: 8),
+        if (_loadingRecent)
+          const Center(child: Padding(
+            padding: EdgeInsets.all(24),
+            child: CircularProgressIndicator(),
+          ))
+        else if (_recent.isEmpty)
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(L.t('noExpenses'),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: BakeryTheme.brownSoft)),
+            ),
+          )
+        else if (desktop)
+          _buildRecentTable()
+        else
+          ..._recent.map(_buildRecentTile),
+      ],
+    );
+
     return Scaffold(
-      floatingActionButton: _recent.isNotEmpty
+      floatingActionButton: !desktop && _recent.isNotEmpty
           ? FloatingActionButton.extended(
               onPressed: _duplicateLast,
               backgroundColor: BakeryTheme.terracotta,
@@ -372,52 +414,81 @@ class _ExpenseScreenState extends ConsumerState<ExpenseScreen> {
               label: Text(L.t('duplicateLast')),
             )
           : null,
-      body: RefreshIndicator(
+      body: PageBody(
+        title: L.t('navExpenses'),
+        compactBottom: 96,
         onRefresh: () async {
           await _loadRecent();
           await _loadVendors();
         },
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
-          children: [
-            _buildForm(locations, categories, payments, dateFmt),
-            const SizedBox(height: 24),
-            Row(
-              children: [
-                Text(
-                  L.t('recentExpenses'),
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                    color: BakeryTheme.brown,
-                  ),
-                ),
-                const Spacer(),
-                if (_recent.isNotEmpty)
-                  Text('${_recent.length}',
-                      style: const TextStyle(color: BakeryTheme.brownSoft)),
-              ],
+        actions: [
+          if (_recent.isNotEmpty)
+            OutlinedButton.icon(
+              onPressed: _duplicateLast,
+              icon: const Icon(Ph.copy),
+              label: Text(L.t('duplicateLast')),
             ),
-            const SizedBox(height: 8),
-            if (_loadingRecent)
-              const Center(child: Padding(
-                padding: EdgeInsets.all(24),
-                child: CircularProgressIndicator(),
-              ))
-            else if (_recent.isEmpty)
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Text(L.t('noExpenses'),
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(color: BakeryTheme.brownSoft)),
-                ),
-              )
-            else
-              ..._recent.map(_buildRecentTile),
-          ],
-        ),
+        ],
+        children: [SplitView(leftWidth: 360, left: form, right: recent)],
       ),
+    );
+  }
+
+  Widget _buildRecentTable() {
+    final fmt = DateFormat('d MMM', L.lang);
+    return TableCard(
+      columns: [
+        DataColumn(label: Text(L.t('date'))),
+        DataColumn(label: Text(L.t('vendor'))),
+        DataColumn(label: Text(L.t('location'))),
+        DataColumn(label: Text(L.t('amount')), numeric: true),
+        DataColumn(label: Text(L.t('status'))),
+        const DataColumn(label: SizedBox.shrink()),
+      ],
+      rows: [
+        for (final row in _recent)
+          () {
+            final e = Expense.fromMap(row['id'].toString(), row);
+            return DataRow(
+              onSelectChanged: (_) => _editExpense(row),
+              cells: [
+                DataCell(Text(fmt.format(e.date))),
+                // Vendor over category keeps the row narrow enough for a
+                // laptop window.
+                DataCell(ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 180),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(e.vendor.isEmpty ? '—' : e.vendor,
+                          overflow: TextOverflow.ellipsis),
+                      Text(Labels.pick(Labels.category, e.category),
+                          style: const TextStyle(
+                              fontSize: 11, color: BakeryTheme.brownSoft)),
+                    ],
+                  ),
+                )),
+                DataCell(Text(Labels.pick(Labels.location, e.location))),
+                DataCell(Text(
+                  '\$${e.amount.toStringAsFixed(2)} ${e.currency}',
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                )),
+                DataCell(Text(
+                  [
+                    if (e.receipt.isEmpty) L.t('noReceipt'),
+                    if (e.needsReview) L.t('needsReview'),
+                  ].join('\n'),
+                  style: TextStyle(
+                      color: e.needsReview
+                          ? BakeryTheme.amber
+                          : BakeryTheme.brownSoft),
+                )),
+                DataCell(_rowMenu(row)),
+              ],
+            );
+          }(),
+      ],
     );
   }
 
@@ -652,6 +723,19 @@ class _ExpenseScreenState extends ConsumerState<ExpenseScreen> {
     );
   }
 
+  Widget _rowMenu(Map<String, dynamic> row) {
+    return PopupMenuButton<String>(
+      onSelected: (v) {
+        if (v == 'edit') _editExpense(row);
+        if (v == 'delete') _deleteExpense(row);
+      },
+      itemBuilder: (ctx) => [
+        PopupMenuItem(value: 'edit', child: Text(L.t('edit'))),
+        PopupMenuItem(value: 'delete', child: Text(L.t('delete'))),
+      ],
+    );
+  }
+
   Widget _buildRecentTile(Map<String, dynamic> row) {
     final e = Expense.fromMap(row['id'].toString(), row);
     final fmt = DateFormat('d MMM', L.lang);
@@ -679,16 +763,7 @@ class _ExpenseScreenState extends ConsumerState<ExpenseScreen> {
             fontSize: 13,
           ),
         ),
-        trailing: PopupMenuButton<String>(
-          onSelected: (v) {
-            if (v == 'edit') _editExpense(row);
-            if (v == 'delete') _deleteExpense(row);
-          },
-          itemBuilder: (ctx) => [
-            PopupMenuItem(value: 'edit', child: Text(L.t('edit'))),
-            PopupMenuItem(value: 'delete', child: Text(L.t('delete'))),
-          ],
-        ),
+        trailing: _rowMenu(row),
         onTap: () => _editExpense(row),
       ),
     );

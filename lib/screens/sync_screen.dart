@@ -11,6 +11,7 @@ import '../state/app_state.dart';
 import '../sync_utils.dart';
 import '../theme/bakery_theme.dart';
 import '../token_store.dart';
+import '../core/desktop.dart';
 import '../core/ph.dart';
 
 /// Loyverse sales sync (manager/owner only, opened from Settings).
@@ -44,10 +45,9 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
       _snack(L.t('csvOnly'), error: true);
       return;
     }
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.white,
+    await showPanel<void>(
+      context,
+      width: 860,
       builder: (_) => _LoyverseImportSheet(
         fileName: picked.name,
         headers: parsed.headers,
@@ -70,8 +70,8 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: Text(L.t('syncLoyverse'))),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
+      body: PageBody(
+        maxWidth: 760,
         children: [
           Card(
             color: BakeryTheme.crust,

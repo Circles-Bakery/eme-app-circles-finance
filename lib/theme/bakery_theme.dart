@@ -45,7 +45,7 @@ class BakeryTheme {
         style: ElevatedButton.styleFrom(
           backgroundColor: terracotta,
           foregroundColor: Colors.white,
-          minimumSize: const Size.fromHeight(52),
+          minimumSize: const Size(88, 52),
           textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         ),
@@ -53,7 +53,7 @@ class BakeryTheme {
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: terracottaDark,
-          minimumSize: const Size.fromHeight(48),
+          minimumSize: const Size(88, 48),
           side: const BorderSide(color: terracotta),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         ),

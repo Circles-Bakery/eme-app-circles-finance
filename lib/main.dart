@@ -14,6 +14,7 @@ import 'screens/review_screen.dart';
 import 'screens/settings_screen.dart';
 import 'state/app_state.dart';
 import 'theme/bakery_theme.dart';
+import 'core/desktop.dart';
 import 'core/ph.dart';
 
 Future<void> main() async {
@@ -56,7 +57,8 @@ class CirclesBakeryApp extends ConsumerWidget {
   }
 }
 
-/// Bottom-navigation shell: Dashboard, Expenses, Losses, Review, Inventory.
+/// App shell: a sidebar on desktop, bottom navigation in the compact layout.
+/// Pages: Dashboard, Expenses, Losses, Review, Inventory (+ Settings).
 class HomeShell extends ConsumerStatefulWidget {
   const HomeShell({super.key});
 
@@ -66,6 +68,9 @@ class HomeShell extends ConsumerStatefulWidget {
 
 class _HomeShellState extends ConsumerState<HomeShell> {
   int _index = 0;
+
+  /// Keeps each page's state when a window resize switches layouts.
+  final _pageKeys = List.generate(6, (_) => GlobalKey());
 
   @override
   Widget build(BuildContext context) {
@@ -79,31 +84,57 @@ class _HomeShellState extends ConsumerState<HomeShell> {
       if (isManager) const ReviewScreen() else const SizedBox.shrink(),
       if (isManager) const InventoryScreen() else const SizedBox.shrink(),
     ];
-    final items = <BottomNavigationBarItem>[
-      BottomNavigationBarItem(
-        icon: const Icon(Ph.squaresFour),
-        label: L.t('navDashboard'),
-      ),
-      BottomNavigationBarItem(
-        icon: const Icon(Ph.money),
-        label: L.t('navExpenses'),
-      ),
-      BottomNavigationBarItem(
-        icon: const Icon(Ph.trash),
-        label: L.t('navLosses'),
-      ),
-      if (isManager)
-        BottomNavigationBarItem(
-          icon: const Icon(Ph.listChecks),
-          label: L.t('navReview'),
-        ),
-      if (isManager)
-        BottomNavigationBarItem(
-          icon: const Icon(Ph.package),
-          label: L.t('navInventory'),
-        ),
+    final destinations = <(IconData, String)>[
+      (Ph.squaresFour, L.t('navDashboard')),
+      (Ph.money, L.t('navExpenses')),
+      (Ph.trash, L.t('navLosses')),
+      if (isManager) (Ph.listChecks, L.t('navReview')),
+      if (isManager) (Ph.package, L.t('navInventory')),
     ];
-    if (_index >= pages.length) _index = 0;
+    final desktop = isDesktop(context);
+    // Settings is a sidebar page on desktop and a pushed route when compact.
+    if (desktop && isManager) {
+      pages.add(const SettingsScreen());
+      destinations.add((Ph.gear, L.t('settings')));
+    }
+    if (_index >= destinations.length) _index = 0;
+
+    final body = KeyedSubtree(key: _pageKeys[_index], child: pages[_index]);
+    final languageIcon = lang == L.es ? Ph.translate : Ph.globe;
+    void toggleLanguage() => ref
+        .read(languageProvider.notifier)
+        .set(lang == L.es ? L.en : L.es);
+    void logout() => ref.read(authProvider.notifier).logout();
+
+    if (desktop) {
+      return Scaffold(
+        body: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _Sidebar(
+              destinations: destinations,
+              selected: _index,
+              onSelect: (i) => setState(() => _index = i),
+              footer: [
+                _SidebarItem(
+                  icon: languageIcon,
+                  label: lang == L.es ? 'English' : 'Español',
+                  onTap: toggleLanguage,
+                ),
+                _SidebarItem(
+                  icon: Ph.signOut,
+                  label: L.t('logout'),
+                  tooltip: userId,
+                  onTap: logout,
+                ),
+              ],
+            ),
+            const VerticalDivider(width: 1),
+            Expanded(child: body),
+          ],
+        ),
+      );
+    }
 
     return Scaffold(
       appBar: AppBar(
@@ -120,27 +151,122 @@ class _HomeShellState extends ConsumerState<HomeShell> {
             ),
           IconButton(
             tooltip: L.t('language'),
-            icon: Icon(lang == L.es ? Ph.translate : Ph.globe),
-            onPressed: () => ref
-                .read(languageProvider.notifier)
-                .set(lang == L.es ? L.en : L.es),
+            icon: Icon(languageIcon),
+            onPressed: toggleLanguage,
           ),
           IconButton(
             tooltip: userId ?? '',
             icon: const Icon(Ph.signOut),
-            onPressed: () async {
-              await ref.read(authProvider.notifier).logout();
-            },
+            onPressed: logout,
           ),
         ],
       ),
-      body: pages[_index],
+      body: body,
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _index,
         onTap: (i) => setState(() => _index = i),
-        items: items,
+        items: [
+          for (final (icon, label) in destinations)
+            BottomNavigationBarItem(icon: Icon(icon), label: label),
+        ],
       ),
     );
   }
 }
 
+class _Sidebar extends StatelessWidget {
+  final List<(IconData, String)> destinations;
+  final int selected;
+  final ValueChanged<int> onSelect;
+  final List<Widget> footer;
+
+  const _Sidebar({
+    required this.destinations,
+    required this.selected,
+    required this.onSelect,
+    required this.footer,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.white,
+      child: SizedBox(
+        width: 220,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Image.asset(
+                  'assets/logo.png',
+                  height: 40,
+                  errorBuilder: (_, _, _) => const Icon(Ph.bread,
+                      color: BakeryTheme.terracotta),
+                ),
+              ),
+            ),
+            Expanded(
+              child: ListView(
+                children: [
+                  for (var i = 0; i < destinations.length; i++)
+                    _SidebarItem(
+                      icon: destinations[i].$1,
+                      label: destinations[i].$2,
+                      selected: i == selected,
+                      onTap: () => onSelect(i),
+                    ),
+                ],
+              ),
+            ),
+            const Divider(height: 1),
+            const SizedBox(height: 8),
+            ...footer,
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SidebarItem extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final String? tooltip;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _SidebarItem({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.tooltip,
+    this.selected = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final item = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+      child: ListTile(
+        dense: true,
+        selected: selected,
+        selectedColor: BakeryTheme.terracottaDark,
+        selectedTileColor: BakeryTheme.crust,
+        iconColor: BakeryTheme.brownSoft,
+        textColor: BakeryTheme.brown,
+        shape:
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        leading: Icon(icon, size: 20),
+        title: Text(label,
+            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+        onTap: onTap,
+      ),
+    );
+    final tip = tooltip;
+    return tip == null ? item : Tooltip(message: tip, child: item);
+  }
+}

@@ -10,6 +10,7 @@ import '../models/models.dart';
 import '../state/app_state.dart';
 import '../theme/bakery_theme.dart';
 import 'sync_screen.dart';
+import '../core/desktop.dart';
 import '../core/ph.dart';
 
 /// Settings: CSV import (with column mapping + preview), QuickBooks CSV
@@ -37,10 +38,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       _snack(L.t('csvOnly'), error: true);
       return;
     }
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.white,
+    await showPanel<void>(
+      context,
+      width: 860,
       builder: (_) => _CsvImportSheet(
         fileName: picked.name,
         headers: parsed.headers,
@@ -101,12 +101,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(L.t('settings'))),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Card(
+    // Pushed as a route when compact; a sidebar page (no app bar) on desktop.
+    final pushed = Navigator.of(context).canPop();
+    final actions = Card(
             child: Column(
               children: [
                 ListTile(
@@ -137,9 +134,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ),
               ],
             ),
+    );
+    return Scaffold(
+      appBar: pushed ? AppBar(title: Text(L.t('settings'))) : null,
+      body: PageBody(
+        title: pushed ? null : L.t('settings'),
+        maxWidth: 1100,
+        children: [
+          SplitView(
+            leftWidth: 420,
+            minWidth: 860,
+            left: actions,
+            right: const _StaffSection(),
           ),
-          const SizedBox(height: 16),
-          const _StaffSection(),
         ],
       ),
     );
