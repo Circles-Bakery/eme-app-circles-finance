@@ -528,7 +528,7 @@ class _ExpenseScreenState extends ConsumerState<ExpenseScreen> {
                   prefixIcon: const Icon(Ph.storefront),
                 ),
                 items: (locations.isEmpty
-                        ? ['main', 'panna']
+                        ? Labels.location.keys
                             .map((id) => ListValue(id: id, label: Labels.pick(Labels.location, id)))
                             .toList()
                         : locations)
@@ -825,7 +825,6 @@ class _ExpenseEditSheetState extends ConsumerState<_ExpenseEditSheet> {
   @override
   Widget build(BuildContext context) {
     final dateFmt = DateFormat('d MMM yyyy', L.lang);
-    final locations = <ListValue>[];
     final categories = <ListValue>[];
     final payments = <ListValue>[];
 
@@ -868,9 +867,9 @@ class _ExpenseEditSheetState extends ConsumerState<_ExpenseEditSheet> {
               DropdownButtonFormField<String>(
                 value: _location,
                 decoration: InputDecoration(labelText: L.t('location')),
-                items: (locations.isEmpty
-                        ? ['main', 'panna']
-                        : locations.map((l) => l.id).toList())
+                // Include the saved value even if it is not a known location:
+                // a dropdown asserts when its value has no matching item.
+                items: {...Labels.location.keys, _location}
                     .map((id) => DropdownMenuItem(
                         value: id,
                         child: Text(Labels.pick(Labels.location, id))))
