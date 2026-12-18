@@ -101,9 +101,8 @@ class _HomeShellState extends ConsumerState<HomeShell> {
 
     final body = KeyedSubtree(key: _pageKeys[_index], child: pages[_index]);
     final languageIcon = lang == L.es ? Ph.translate : Ph.globe;
-    void toggleLanguage() => ref
-        .read(languageProvider.notifier)
-        .set(lang == L.es ? L.en : L.es);
+    void toggleLanguage() =>
+        ref.read(languageProvider.notifier).set(lang == L.es ? L.en : L.es);
     void logout() => ref.read(authProvider.notifier).logout();
 
     if (desktop) {
@@ -138,15 +137,28 @@ class _HomeShellState extends ConsumerState<HomeShell> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(L.t('appTitle')),
+        title: Row(
+          children: [
+            Image.asset(
+              'assets/logo.png',
+              height: 52,
+              errorBuilder: (_, _, _) =>
+                  const Icon(Ph.bread, color: BakeryTheme.terracotta),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              L.t('appTitle'),
+              style: const TextStyle(fontSize: 20, color: BakeryTheme.coal),
+            ),
+          ],
+        ),
         actions: [
           if (isManager)
             IconButton(
               tooltip: L.t('settings'),
               icon: const Icon(Ph.gear),
               onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                    builder: (_) => const SettingsScreen()),
+                MaterialPageRoute<void>(builder: (_) => const SettingsScreen()),
               ),
             ),
           IconButton(
@@ -196,18 +208,33 @@ class _Sidebar extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Image.asset(
-                  'assets/logo.png',
-                  height: 40,
-                  errorBuilder: (_, _, _) => const Icon(Ph.bread,
-                      color: BakeryTheme.terracotta),
+            Stack(
+              children: [
+                Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  child: Container(color: BakeryTheme.coal, height: 66),
                 ),
-              ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 8,
+                  ),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Image.asset(
+                      'assets/logo.png',
+                      height: 100,
+                      errorBuilder: (_, _, _) =>
+                          const Icon(Ph.bread, color: BakeryTheme.terracotta),
+                    ),
+                  ),
+                ),
+              ],
             ),
+
+            const SizedBox(height: 8),
             Expanded(
               child: ListView(
                 children: [
@@ -258,11 +285,12 @@ class _SidebarItem extends StatelessWidget {
         selectedTileColor: BakeryTheme.crust,
         iconColor: BakeryTheme.brownSoft,
         textColor: BakeryTheme.brown,
-        shape:
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         leading: Icon(icon, size: 20),
-        title: Text(label,
-            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+        title: Text(
+          label,
+          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+        ),
         onTap: onTap,
       ),
     );

@@ -3,14 +3,15 @@ import 'package:material_ui/material_ui.dart';
 /// Warm bakery palette: cream backgrounds, terracotta primary, brown text.
 class BakeryTheme {
   static const Color cream = Color(0xFFFDF6EC);
-  static const Color crust = Color(0xFFF3E5D0);
-  static const Color terracotta = Color(0xFFC4632F);
-  static const Color terracottaDark = Color(0xFF9E4A1E);
+  static const Color crust = Color(0xFFF9E4DA);
+  static const Color terracotta = Color(0xFFE0916E);
+  static const Color terracottaDark = Color(0xFF9B4F33);
   static const Color brown = Color(0xFF4A352A);
   static const Color brownSoft = Color(0xFF7A6455);
   static const Color green = Color(0xFF5B8C5A);
   static const Color red = Color(0xFFB23A2E);
   static const Color amber = Color(0xFFD99A2B);
+  static const Color coal = Color(0xFF3A3A3B);
 
   static ThemeData light() {
     final base = ThemeData(
@@ -47,7 +48,9 @@ class BakeryTheme {
           foregroundColor: Colors.white,
           minimumSize: const Size(88, 52),
           textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
@@ -55,7 +58,9 @@ class BakeryTheme {
           foregroundColor: terracottaDark,
           minimumSize: const Size(88, 48),
           side: const BorderSide(color: terracotta),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
@@ -73,7 +78,10 @@ class BakeryTheme {
           borderRadius: BorderRadius.circular(12),
           borderSide: const BorderSide(color: terracotta, width: 2),
         ),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 14,
+        ),
       ),
       chipTheme: base.chipTheme.copyWith(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
@@ -81,7 +89,7 @@ class BakeryTheme {
       ),
       bottomNavigationBarTheme: const BottomNavigationBarThemeData(
         backgroundColor: Colors.white,
-        selectedItemColor: terracotta,
+        selectedItemColor: terracottaDark,
         unselectedItemColor: brownSoft,
         type: BottomNavigationBarType.fixed,
       ),
