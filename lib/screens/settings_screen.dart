@@ -436,7 +436,7 @@ class _CsvImportSheetState extends ConsumerState<_CsvImportSheet> {
           location: _mapValue(_cell(r, 'location'), Labels.location,
               fallback: 'main'),
           amount: amount,
-          currency: 'MXN',
+          currency: 'GTQ',
           category: _mapValue(_cell(r, 'category'), Labels.category,
               fallback: 'other'),
           vendor: _cell(r, 'vendor'),

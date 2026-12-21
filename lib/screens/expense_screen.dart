@@ -29,7 +29,7 @@ class _ExpenseScreenState extends ConsumerState<ExpenseScreen> {
 
   DateTime _date = DateTime.now();
   String _location = 'main';
-  String _currency = 'MXN';
+  String _currency = 'GTQ';
   String? _category;
   String _paymentMethod = 'cash';
   String? _receiptAssetId;
@@ -116,7 +116,7 @@ class _ExpenseScreenState extends ConsumerState<ExpenseScreen> {
     setState(() {
       _date = DateTime.now();
       _location = 'main';
-      _currency = 'MXN';
+      _currency = 'GTQ';
       _category = null;
       _paymentMethod = 'cash';
       _receiptAssetId = null;
@@ -564,11 +564,11 @@ class _ExpenseScreenState extends ConsumerState<ExpenseScreen> {
                       value: _currency,
                       decoration: InputDecoration(labelText: L.t('currency')),
                       items: const [
-                        DropdownMenuItem(value: 'MXN', child: Text('MXN')),
-                        DropdownMenuItem(value: 'USD', child: Text('USD')),
                         DropdownMenuItem(value: 'GTQ', child: Text('GTQ')),
+                        DropdownMenuItem(value: 'USD', child: Text('USD (\$)')),
+                        DropdownMenuItem(value: 'MXN', child: Text('MXN')),
                       ],
-                      onChanged: (v) => setState(() => _currency = v ?? 'MXN'),
+                      onChanged: (v) => setState(() => _currency = v ?? 'GTQ'),
                     ),
                   ),
                 ],

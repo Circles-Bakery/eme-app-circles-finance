@@ -95,7 +95,7 @@ void main() {
           'notes': '',
         },
       ]);
-      expect(csv.split('\n')[1], '2026-01-05,x,1.00,MXN,,');
+      expect(csv.split('\n')[1], '2026-01-05,x,1.00,GTQ,,');
     });
 
     test('ISO string date truncated to calendar day', () {
@@ -108,7 +108,7 @@ void main() {
           'notes': '',
         },
       ]);
-      expect(csv.split('\n')[1], '2026-12-01,x,2.00,MXN,,');
+      expect(csv.split('\n')[1], '2026-12-01,x,2.00,GTQ,,');
     });
   });
 }

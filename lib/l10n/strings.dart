@@ -134,7 +134,7 @@ class L {
     'projectedRevenue': {'es': 'Ventas', 'en': 'Revenue'},
     'projectedExpenses': {'es': 'Gastos', 'en': 'Expenses'},
     'projectedCash': {'es': 'Efectivo neto', 'en': 'Net cash'},
-    'estTax': {'es': 'IVA estimado (16%)', 'en': 'Est. tax (16% VAT)'},
+    'estTax': {'es': 'IVA estimado (12%)', 'en': 'Est. tax (12% VAT)'},
     'taxes': {'es': 'Impuestos SAT', 'en': 'SAT taxes'},
     'taxType': {'es': 'Tipo de impuesto', 'en': 'Tax type'},
     'regime': {'es': 'Régimen', 'en': 'Regime'},

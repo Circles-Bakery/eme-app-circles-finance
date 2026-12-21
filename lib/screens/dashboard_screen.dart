@@ -354,11 +354,15 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
   // -------------------------------------------------------------------- UI
 
+  // The project's base currency is GTQ (quetzal, symbol Q); USD stays an
+  // option on expense rows and is shown with its own $ symbol.
+  static const _symbol = 'Q';
+
   String _fmtMoney(double v) =>
-      NumberFormat.compactCurrency(symbol: '\$', decimalDigits: 0).format(v);
+      NumberFormat.compactCurrency(symbol: _symbol, decimalDigits: 0).format(v);
 
   String _fmtMoneyFull(double v) =>
-      NumberFormat.currency(symbol: '\$', decimalDigits: 2).format(v);
+      NumberFormat.currency(symbol: _symbol, decimalDigits: 2).format(v);
 
   @override
   Widget build(BuildContext context) {
@@ -1043,8 +1047,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   }
 
   /// 30/60/90-day cash & tax forecast from the trailing-30-day run rate.
-  /// Purely an estimate (see forecastNote); tax is a flat 16% VAT proxy on
-  /// projected revenue.
+  /// Purely an estimate (see forecastNote); tax is a flat 12% VAT proxy on
+  /// projected revenue (Guatemalan IVA rate).
   Widget _forecastCard() {
     final revPerDay = _fcSales.isEmpty ? 0.0 : _revenueOf(_fcSales) / 30;
     final expPerDay =
@@ -1110,7 +1114,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
               (d) => expPerDay * d, color: BakeryTheme.red),
           row(L.t('projectedCash'), (d) => (revPerDay - expPerDay) * d,
               color: BakeryTheme.brown),
-          row(L.t('estTax'), (d) => revPerDay * d * 0.16,
+          row(L.t('estTax'), (d) => revPerDay * d * 0.12,
               color: BakeryTheme.brownSoft),
           const SizedBox(height: 4),
           Row(

@@ -78,7 +78,7 @@ String csvEscape(String v) {
 /// layout so the file can be re-imported after a one-time column mapping.
 String buildQuickBooksCsv(
   List<Map<String, dynamic>> rows, {
-  String currency = 'MXN',
+  String currency = 'GTQ',
 }) {
   final header = <String>[
     'Expense Date',

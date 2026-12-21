@@ -49,11 +49,11 @@ String periodKey(DateTime d) =>
 /// Fiscal quarter (1-4) of [d].
 int quarterOf(DateTime d) => ((d.month - 1) / 3).floor() + 1;
 
-/// IVA for a month: the sales' own tax amounts when present, else a 16%
-/// proxy on net sales (mirrors the forecast card).
+/// IVA for a month: the sales' own tax amounts when present, else a 12%
+/// proxy on net sales (Guatemalan IVA rate; mirrors the forecast card).
 double estimateIva({required double recordedTax, required double netSales}) {
   if (recordedTax > 0) return recordedTax;
-  return netSales <= 0 ? 0 : netSales * 0.16;
+  return netSales <= 0 ? 0 : netSales * 0.12;
 }
 
 /// Régimen opcional simplificado ISR: 5% on income up to Q30,000, 7% above.

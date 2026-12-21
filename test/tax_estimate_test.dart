@@ -33,9 +33,9 @@ void main() {
       expect(estimateIva(recordedTax: 1234, netSales: 99999), 1234);
     });
 
-    test('falls back to a 16% proxy on net sales', () {
+    test('falls back to a 12% proxy on net sales', () {
       expect(estimateIva(recordedTax: 0, netSales: 10000),
-          closeTo(1600, 0.01));
+          closeTo(1200, 0.01));
     });
 
     test('zero when there are no sales', () {
@@ -84,7 +84,7 @@ void main() {
       final isr = out.firstWhere((e) => e.taxType == 'isr');
       expect(iva.form, 'SAT-2237');
       expect(iva.period, '2026-11');
-      expect(iva.amount, closeTo(3200, 0.01)); // 16% of 20000
+      expect(iva.amount, closeTo(2400, 0.01)); // 12% of 20000
       expect(isr.form, 'SAT-1311');
       expect(isr.amount, closeTo(1000, 0.01)); // 5% of 20000
       // Both due the last business day of December (Dec 31 2026 is a Thursday).
