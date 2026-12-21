@@ -9,6 +9,8 @@ import '../api/mediadb_api.dart';
 import '../l10n/strings.dart';
 import '../models/models.dart';
 import '../state/app_state.dart';
+import '../tax_estimate.dart';
+import '../tax_regime_store.dart';
 import '../theme/bakery_theme.dart';
 import '../core/desktop.dart';
 import '../core/ph.dart';
@@ -46,6 +48,11 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   List<Sale> _fcSales = [];
   List<Expense> _fcExpenses = [];
   List<InventoryItem> _invItems = [];
+  // SAT taxes: recorded obligations (cbtax) and the registration regime
+  // driving the estimates on the taxes card.
+  List<Tax> _taxes = [];
+  String _regime = loadTaxRegime();
+  bool _taxBusy = false;
 
   DateTime get _today {
     final n = DateTime.now();
@@ -144,6 +151,12 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
               {'field': 'id', 'operation': 'matches', 'value': '*'}
             ],
             hitsPerPage: 1000),
+        // Recorded SAT taxes (all rows; the card filters by period itself).
+        api.search('cbtax',
+            terms: const [
+              {'field': 'id', 'operation': 'matches', 'value': '*'}
+            ],
+            hitsPerPage: 1000),
       ]);
 
       if (!mounted) return;
@@ -159,6 +172,10 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         _invItems = (results[8] as SearchPage)
             .results
             .map((m) => InventoryItem.fromMap(m['id'].toString(), m))
+            .toList();
+        _taxes = (results[9] as SearchPage)
+            .results
+            .map((m) => Tax.fromMap(m['id'].toString(), m))
             .toList();
         _loading = false;
       });
@@ -223,12 +240,14 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     return m;
   }
 
-  /// Top vendors by total spend.
+  /// Top vendors by total spend. SAT is excluded: tax payments live in the
+  /// taxes card (cbtax), not among vendors.
   List<(String, double)> _topVendors({int limit = 10}) {
     final m = <String, double>{};
     for (final e in _expenses) {
       final v = e.vendor.trim();
       if (v.isEmpty) continue;
+      if (v.toUpperCase() == 'SAT') continue;
       m[v] = (m[v] ?? 0) + e.amount;
     }
     final entries = m.entries.toList()
@@ -238,7 +257,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
   /// Per-location revenue / expenses / net.
   List<_LocationStat> _locationStats() {
-    final locations = <String>{'main', 'panna', 'kiosk'};
+    final locations = <String>{'main', 'panna', 'tzununa', 'kiosk'};
     final stats = <_LocationStat>[];
     for (final loc in locations) {
       final rev = _sales
@@ -416,6 +435,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           _locationCard(),
           if (_losses.isNotEmpty) _lossesChart(),
           _forecastCard(),
+          _taxesCard(),
         ];
         Widget column(Iterable<Widget> cards) => Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1203,6 +1223,356 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       ),
     );
   }
+
+  // -------------------------------------------------------------- SAT taxes
+
+  /// Regime selector: the two Guatemalan registration regimes the estimates
+  /// switch between. Persisted per device (localStorage).
+  Widget _regimeToggle() {
+    Widget option(String regime, String label) {
+      final selected = _regime == regime;
+      return InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: () {
+          if (_regime == regime) return;
+          setState(() => _regime = regime);
+          saveTaxRegime(regime);
+        },
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          decoration: BoxDecoration(
+            color: selected ? BakeryTheme.terracotta : Colors.transparent,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: selected
+                  ? BakeryTheme.terracotta
+                  : BakeryTheme.crust,
+            ),
+          ),
+          child: Text(label,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: selected ? Colors.white : BakeryTheme.brownSoft,
+              )),
+        ),
+      );
+    }
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        option('simplificado', L.t('regimeSimplificado')),
+        const SizedBox(width: 6),
+        option('trimestral', L.t('regimeTrimestral')),
+      ],
+    );
+  }
+
+  /// Estimates for the current period plus recorded obligations. Estimates
+  /// come from the period's sales data (see tax_estimate.dart); a recorded
+  /// cbtax row for the same period + tax type replaces its estimate.
+  Widget _taxesCard() {
+    final salesTax = _sales.fold(0.0, (s, e) => s + e.taxAmount);
+    final salesNet = _revenueOf(_sales);
+    final profit = salesNet - _expenseOf(_expenses);
+    final estimates = estimateUpcoming(
+      regime: _regime,
+      month: _today,
+      salesTaxAmount: salesTax,
+      salesNet: salesNet,
+      periodProfit: profit,
+    );
+
+    final recordedKeys =
+        _taxes.map((t) => '${t.taxType}|${t.period}').toSet();
+    final openEstimates = estimates
+        .where((e) => !recordedKeys.contains('${e.taxType}|${e.period}'))
+        .toList();
+    final unpaid = _taxes.where((t) => !t.paid).toList()
+      ..sort((a, b) => a.period.compareTo(b.period));
+    final recentPaid = (_taxes.where((t) => t.paid).toList()
+      ..sort((a, b) => b.paidDate?.compareTo(a.paidDate ?? a.date) ??
+          b.date.compareTo(a.date)))
+        .take(3)
+        .toList();
+
+    Widget estimateRow(TaxEstimate e) => Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Row(
+            children: [
+              Icon(Ph.percent, size: 16, color: BakeryTheme.amber),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${Labels.pick(Labels.taxType, e.taxType)} · '
+                      '${e.period} · ${e.form}',
+                      style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: BakeryTheme.brown),
+                    ),
+                    Text(
+                      '${L.t('taxDue')}: ${DateFormat('d MMM yyyy', L.lang).format(e.dueDate)}',
+                      style: const TextStyle(
+                          fontSize: 11, color: BakeryTheme.brownSoft),
+                    ),
+                  ],
+                ),
+              ),
+              Text(_fmtMoneyFull(e.amount),
+                  style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: BakeryTheme.brown)),
+              const SizedBox(width: 6),
+              TextButton(
+                onPressed: _taxBusy ? null : () => _recordEstimate(e),
+                child: Text(L.t('markPaid')),
+              ),
+            ],
+          ),
+        );
+
+    Widget recordedRow(Tax t) => Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Row(
+            children: [
+              Icon(
+                t.paid ? Ph.checkCircle : Ph.receipt,
+                size: 16,
+                color: t.paid ? BakeryTheme.green : BakeryTheme.amber,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${Labels.pick(Labels.taxType, t.taxType)} · '
+                      '${t.period}'
+                      '${t.form.isEmpty ? '' : ' · ${t.form}'}',
+                      style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: t.paid
+                              ? BakeryTheme.brownSoft
+                              : BakeryTheme.brown,
+                          decoration: t.paid ? TextDecoration.lineThrough : null),
+                    ),
+                    if (t.notes.isNotEmpty)
+                      Text(t.notes,
+                          style: const TextStyle(
+                              fontSize: 11, color: BakeryTheme.brownSoft)),
+                  ],
+                ),
+              ),
+              Text(_fmtMoneyFull(t.amount),
+                  style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: t.paid
+                          ? BakeryTheme.brownSoft
+                          : BakeryTheme.brown)),
+              if (!t.paid) ...[
+                const SizedBox(width: 6),
+                TextButton(
+                  onPressed: _taxBusy ? null : () => _markTaxPaid(t),
+                  child: Text(L.t('markPaid')),
+                ),
+                IconButton(
+                  tooltip: L.t('delete'),
+                  icon: const Icon(Ph.trash, size: 16),
+                  color: BakeryTheme.red,
+                  onPressed: _taxBusy ? null : () => _deleteTax(t),
+                ),
+              ] else ...[
+                const SizedBox(width: 6),
+                Text(L.t('taxPaid'),
+                    style: const TextStyle(
+                        fontSize: 11, color: BakeryTheme.green)),
+              ],
+            ],
+          ),
+        );
+
+    final hasAnything =
+        openEstimates.isNotEmpty || unpaid.isNotEmpty || recentPaid.isNotEmpty;
+
+    return _sectionCard(
+      title: L.t('upcomingTaxes'),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _regimeToggle(),
+          const SizedBox(width: 4),
+          IconButton(
+            tooltip: L.t('addTax'),
+            icon: const Icon(Ph.plus, size: 20),
+            onPressed: _taxBusy ? null : _addTax,
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '${L.t('regime')}: ${_regime == 'trimestral' ? L.t('regimeTrimestralHint') : L.t('regimeSimplificadoHint')}',
+            style: const TextStyle(
+                fontSize: 12, fontStyle: FontStyle.italic, color: BakeryTheme.brownSoft),
+          ),
+          const SizedBox(height: 10),
+          if (!hasAnything)
+            _noDataNote()
+          else ...[
+            for (final t in unpaid) recordedRow(t),
+            for (final e in openEstimates) estimateRow(e),
+            if (recentPaid.isNotEmpty) ...[
+              const Divider(height: 16),
+              for (final t in recentPaid) recordedRow(t),
+            ],
+          ],
+          const SizedBox(height: 4),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Icon(Ph.info, size: 14, color: BakeryTheme.brownSoft),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(L.t('taxEstimateNote'),
+                    style: const TextStyle(
+                        fontSize: 11,
+                        fontStyle: FontStyle.italic,
+                        color: BakeryTheme.brownSoft)),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Records an estimate as paid: creates a paid cbtax row for its period.
+  Future<void> _recordEstimate(TaxEstimate e) async {
+    setState(() => _taxBusy = true);
+    try {
+      final api = ref.read(apiProvider);
+      await api.save('cbtax', '', {
+        'date': _ymd(_today),
+        'taxtype': e.taxType,
+        'period': e.period,
+        'form': e.form,
+        'amount': e.amount,
+        'currency': 'GTQ',
+        'paid': true,
+        'paiddate': _ymd(_today),
+        'notes': L.t('taxEstimateNote'),
+      });
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(L.t('taxMarkedPaid')),
+        backgroundColor: BakeryTheme.green,
+      ));
+      await _load();
+    } catch (err) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text('$err'),
+        backgroundColor: BakeryTheme.red,
+      ));
+      setState(() => _taxBusy = false);
+    }
+  }
+
+  Future<void> _markTaxPaid(Tax t) async {
+    setState(() => _taxBusy = true);
+    try {
+      await ref.read(apiProvider).save('cbtax', t.id, {
+        ...t.toMap(),
+        'paid': true,
+        'paiddate': _ymd(_today),
+      });
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(L.t('taxMarkedPaid')),
+        backgroundColor: BakeryTheme.green,
+      ));
+      await _load();
+    } catch (err) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text('$err'),
+        backgroundColor: BakeryTheme.red,
+      ));
+      setState(() => _taxBusy = false);
+    }
+  }
+
+  Future<void> _deleteTax(Tax t) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(L.t('delete')),
+        content: Text(
+            '${Labels.pick(Labels.taxType, t.taxType)} · ${t.period}'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(L.t('cancel')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(L.t('delete'),
+                style: const TextStyle(color: BakeryTheme.red)),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    setState(() => _taxBusy = true);
+    try {
+      await ref.read(apiProvider).delete('cbtax', t.id);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(L.t('taxDeleted')),
+        backgroundColor: BakeryTheme.green,
+      ));
+      await _load();
+    } catch (err) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text('$err'),
+        backgroundColor: BakeryTheme.red,
+      ));
+      setState(() => _taxBusy = false);
+    }
+  }
+
+  /// Manual tax entry, pre-filled with the current regime's first open
+  /// estimate when there is one.
+  Future<void> _addTax() async {
+    final estimates = estimateUpcoming(
+      regime: _regime,
+      month: _today,
+      salesTaxAmount: _sales.fold(0.0, (s, e) => s + e.taxAmount),
+      salesNet: _revenueOf(_sales),
+      periodProfit: _revenueOf(_sales) - _expenseOf(_expenses),
+    );
+    final saved = await showPanel<bool>(
+      context,
+      width: 460,
+      builder: (_) => _TaxSheet(
+        initialType: estimates.isEmpty ? 'iva' : estimates.first.taxType,
+        initialPeriod: periodKey(_today),
+        initialForm: estimates.isEmpty ? 'SAT-2237' : estimates.first.form,
+        initialAmount: estimates.isEmpty ? 0 : estimates.first.amount,
+      ),
+    );
+    if (saved == true) await _load();
+  }
 }
 
 // ------------------------------------------------------------------ helpers
@@ -1305,6 +1675,199 @@ class _KpiTile extends StatelessWidget {
                   style: const TextStyle(
                       fontSize: 10, color: BakeryTheme.brownSoft)),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Manual SAT tax entry (dashboard taxes card). Saves a cbtax row; pre-filled
+/// from the current regime's first open estimate when the card has one.
+class _TaxSheet extends ConsumerStatefulWidget {
+  final String initialType;
+  final String initialPeriod;
+  final String initialForm;
+  final double initialAmount;
+
+  const _TaxSheet({
+    required this.initialType,
+    required this.initialPeriod,
+    required this.initialForm,
+    required this.initialAmount,
+  });
+
+  @override
+  ConsumerState<_TaxSheet> createState() => _TaxSheetState();
+}
+
+class _TaxSheetState extends ConsumerState<_TaxSheet> {
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _amount = TextEditingController(
+      text: widget.initialAmount <= 0
+          ? ''
+          : widget.initialAmount.toStringAsFixed(2));
+  late final TextEditingController _period =
+      TextEditingController(text: widget.initialPeriod);
+  late final TextEditingController _form =
+      TextEditingController(text: widget.initialForm);
+  late final TextEditingController _notes = TextEditingController();
+  late String _taxType = widget.initialType;
+  bool _paid = false;
+  bool _saving = false;
+
+  @override
+  void dispose() {
+    _amount.dispose();
+    _period.dispose();
+    _form.dispose();
+    _notes.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() => _saving = true);
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+    try {
+      final now = DateTime.now();
+      final ymd =
+          '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+      await ref.read(apiProvider).save('cbtax', '', {
+        'date': ymd,
+        'taxtype': _taxType,
+        'period': _period.text.trim(),
+        'form': _form.text.trim(),
+        'amount': double.parse(_amount.text.trim()),
+        'currency': 'GTQ',
+        'paid': _paid,
+        if (_paid) 'paiddate': ymd,
+        'notes': _notes.text.trim(),
+      });
+      navigator.pop(true);
+      messenger.showSnackBar(SnackBar(
+        content: Text(L.t('taxRecorded')),
+        backgroundColor: BakeryTheme.green,
+      ));
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      messenger.showSnackBar(SnackBar(
+        content: Text('$e'),
+        backgroundColor: BakeryTheme.red,
+      ));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewInsets.bottom,
+      ),
+      child: SingleChildScrollView(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Form(
+            key: _formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(L.t('addTax'),
+                    style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: BakeryTheme.brown)),
+                const SizedBox(height: 16),
+                DropdownButtonFormField<String>(
+                  value: _taxType,
+                  decoration: InputDecoration(labelText: L.t('taxType')),
+                  items: [
+                    for (final e in Labels.taxType.entries)
+                      DropdownMenuItem(
+                        value: e.key,
+                        child: Text(Labels.pick(Labels.taxType, e.key)),
+                      ),
+                  ],
+                  onChanged: (v) =>
+                      setState(() => _taxType = v ?? _taxType),
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _amount,
+                  decoration:
+                      InputDecoration(labelText: '${L.t('amount')} (GTQ)'),
+                  keyboardType:
+                      const TextInputType.numberWithOptions(decimal: true),
+                  validator: (v) {
+                    final d = double.tryParse((v ?? '').trim());
+                    if (d == null || d <= 0) return L.t('required');
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextFormField(
+                        controller: _period,
+                        decoration: InputDecoration(
+                            labelText: L.t('taxPeriod'),
+                            hintText: '2026-11'),
+                        validator: (v) =>
+                            (v ?? '').trim().isEmpty ? L.t('required') : null,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: TextFormField(
+                        controller: _form,
+                        decoration: InputDecoration(
+                            labelText: L.t('taxForm'), hintText: 'SAT-2237'),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _notes,
+                  decoration: InputDecoration(labelText: L.t('notes')),
+                  maxLines: 2,
+                ),
+                const SizedBox(height: 8),
+                CheckboxListTile(
+                  value: _paid,
+                  onChanged: (v) => setState(() => _paid = v ?? false),
+                  title: Text(L.t('taxPaid'),
+                      style: const TextStyle(fontSize: 14)),
+                  controlAffinity: ListTileControlAffinity.leading,
+                  contentPadding: EdgeInsets.zero,
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    TextButton(
+                      onPressed: _saving ? null : () => Navigator.pop(context),
+                      child: Text(L.t('cancel')),
+                    ),
+                    const SizedBox(width: 8),
+                    ElevatedButton(
+                      onPressed: _saving ? null : _save,
+                      child: _saving
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(
+                                  strokeWidth: 2, color: Colors.white))
+                          : Text(L.t('save')),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );

@@ -13,13 +13,13 @@ void main() {
           {'id': 'ingredients', 'name': 'Ingredients'}
         ],
         'paymentmethod': {'id': 'cash', 'name': 'Cash'},
-        'source': {'id': 'csvimport', 'name': 'CSV import'},
+        'expensesource': {'id': 'csvimport', 'name': 'CSV import'},
         'amount': 123.5,
       });
       expect(e.location, 'panna');
       expect(e.category, 'ingredients');
       expect(e.paymentMethod, 'cash');
-      expect(e.source, 'csvimport');
+      expect(e.expensesource, 'csvimport');
     });
 
     test('Expense.fromMap tolerates plain string values', () {
@@ -27,12 +27,12 @@ void main() {
         'location': 'main',
         'category': 'packaging',
         'paymentmethod': 'card',
-        'source': 'manual',
+        'expensesource': 'manual',
       });
       expect(e.location, 'main');
       expect(e.category, 'packaging');
       expect(e.paymentMethod, 'card');
-      expect(e.source, 'manual');
+      expect(e.expensesource, 'manual');
     });
 
     test('InventoryMove.fromMap extracts movetype id', () {

@@ -446,7 +446,7 @@ class _CsvImportSheetState extends ConsumerState<_CsvImportSheet> {
               : (userId ?? ''),
           notes: _cell(r, 'notes'),
           needsReview: pay == 'pettycash',
-          source: 'csvimport',
+          expensesource: 'csvimport',
         );
         await api.save('cbexpense', '', expense.toMap());
         imported++;

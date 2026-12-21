@@ -566,6 +566,7 @@ class _ExpenseScreenState extends ConsumerState<ExpenseScreen> {
                       items: const [
                         DropdownMenuItem(value: 'MXN', child: Text('MXN')),
                         DropdownMenuItem(value: 'USD', child: Text('USD')),
+                        DropdownMenuItem(value: 'GTQ', child: Text('GTQ')),
                       ],
                       onChanged: (v) => setState(() => _currency = v ?? 'MXN'),
                     ),

@@ -35,7 +35,7 @@ String _listId(dynamic v) {
 class Expense {
   String id;
   DateTime date;
-  String location; // cblocation id: main | panna | kiosk
+  String location; // cblocation id: main | panna | tzununa | kiosk
   double amount;
   String currency;
   String category; // cbcategory id
@@ -50,7 +50,7 @@ class Expense {
   bool needsReview;
   String approvedBy;
   DateTime? approvedDate;
-  String source; // cbsources id: manual | csvimport
+  String expensesource; // cbsources id: manual | csvimport
 
   Expense({
     required this.id,
@@ -70,7 +70,7 @@ class Expense {
     this.needsReview = false,
     this.approvedBy = '',
     this.approvedDate,
-    this.source = 'manual',
+    this.expensesource = 'manual',
   }) : date = date ?? DateTime.now();
 
   factory Expense.fromMap(String id, Map<String, dynamic> m) => Expense(
@@ -89,9 +89,9 @@ class Expense {
         quantity: _dbl(m['quantity']),
         unit: _str(m['unit']),
         needsReview: _bool(m['needsreview']),
-        approvedBy: _str(m['approvedby']),
+        approvedBy: _str(m['expenseapprovedby']),
         approvedDate: _date(m['approveddate']),
-        source: _listId(m['source']).isEmpty ? 'manual' : _listId(m['source']),
+        expensesource: _listId(m['expensesource']).isEmpty ? 'manual' : _listId(m['expensesource']),
       );
 
   Map<String, dynamic> toMap() => {
@@ -109,10 +109,10 @@ class Expense {
         'quantity': quantity,
         'unit': unit,
         'needsreview': needsReview,
-        'approvedby': approvedBy,
+        'expenseapprovedby': approvedBy,
         if (approvedDate != null)
           'approveddate': approvedDate!.toIso8601String().substring(0, 10),
-        'source': source,
+        'expensesource': expensesource,
       };
 
   bool get isPettyCash => paymentMethod == 'pettycash';
@@ -331,5 +331,60 @@ class StaffRole {
         'username': username,
         'role': role,
         'fullname': fullname,
+      };
+}
+
+/// A SAT tax obligation recorded for a fiscal period (cbtax table). The
+/// dashboard estimates upcoming obligations per registration regime; a row
+/// here is the recorded/filed side of that picture.
+class Tax {
+  String id;
+  DateTime date; // date the obligation was recorded
+  String taxType; // cbtaxtype id: iva | isr | iso
+  String period; // fiscal period, e.g. "2026-11"
+  String form; // SAT form, e.g. "SAT-2237"
+  double amount;
+  String currency;
+  bool paid;
+  DateTime? paidDate;
+  String notes;
+
+  Tax({
+    required this.id,
+    DateTime? date,
+    this.taxType = 'iva',
+    this.period = '',
+    this.form = '',
+    this.amount = 0,
+    this.currency = 'GTQ',
+    this.paid = false,
+    this.paidDate,
+    this.notes = '',
+  }) : date = date ?? DateTime.now();
+
+  factory Tax.fromMap(String id, Map<String, dynamic> m) => Tax(
+        id: id,
+        date: _date(m['date']),
+        taxType: _listId(m['taxtype']).isEmpty ? 'iva' : _listId(m['taxtype']),
+        period: _str(m['period']),
+        form: _str(m['form']),
+        amount: _dbl(m['amount']),
+        currency: _str(m['currency']).isEmpty ? 'GTQ' : _str(m['currency']),
+        paid: _bool(m['paid']),
+        paidDate: _date(m['paiddate']),
+        notes: _str(m['notes']),
+      );
+
+  Map<String, dynamic> toMap() => {
+        'date': date.toIso8601String().substring(0, 10),
+        'taxtype': taxType,
+        'period': period,
+        'form': form,
+        'amount': amount,
+        'currency': currency,
+        'paid': paid,
+        if (paidDate != null)
+          'paiddate': paidDate!.toIso8601String().substring(0, 10),
+        'notes': notes,
       };
 }

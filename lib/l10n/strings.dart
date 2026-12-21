@@ -135,6 +135,38 @@ class L {
     'projectedExpenses': {'es': 'Gastos', 'en': 'Expenses'},
     'projectedCash': {'es': 'Efectivo neto', 'en': 'Net cash'},
     'estTax': {'es': 'IVA estimado (16%)', 'en': 'Est. tax (16% VAT)'},
+    'taxes': {'es': 'Impuestos SAT', 'en': 'SAT taxes'},
+    'taxType': {'es': 'Tipo de impuesto', 'en': 'Tax type'},
+    'regime': {'es': 'Régimen', 'en': 'Regime'},
+    'regimeSimplificado': {'es': 'Simplificado', 'en': 'Simplified'},
+    'regimeSimplificadoHint': {
+      'es': 'ISR y IVA mensuales',
+      'en': 'Monthly ISR and VAT',
+    },
+    'regimeTrimestral': {'es': 'Sobre las utilidades', 'en': 'On profits'},
+    'regimeTrimestralHint': {
+      'es': 'ISR trimestral, IVA mensual',
+      'en': 'Quarterly ISR, monthly VAT',
+    },
+    'upcomingTaxes': {'es': 'Próximos impuestos', 'en': 'Upcoming taxes'},
+    'taxDue': {'es': 'Por pagar', 'en': 'Due'},
+    'taxPaid': {'es': 'Pagado', 'en': 'Paid'},
+    'markPaid': {'es': 'Marcar pagado', 'en': 'Mark paid'},
+    'markUnpaid': {'es': 'Marcar pendiente', 'en': 'Mark unpaid'},
+    'noUpcomingTaxes': {
+      'es': 'Nada pendiente para este régimen.',
+      'en': 'Nothing due for this regime.',
+    },
+    'taxEstimateNote': {
+      'es': 'Estimado con las ventas del periodo. No es asesoría fiscal.',
+      'en': 'Estimated from period sales. Not tax advice.',
+    },
+    'taxPeriod': {'es': 'Periodo', 'en': 'Period'},
+    'taxForm': {'es': 'Formulario', 'en': 'Form'},
+    'taxRecorded': {'es': 'Impuesto registrado.', 'en': 'Tax recorded.'},
+    'taxDeleted': {'es': 'Impuesto borrado.', 'en': 'Tax deleted.'},
+    'addTax': {'es': 'Registrar impuesto', 'en': 'Record tax'},
+    'taxMarkedPaid': {'es': 'Impuesto marcado como pagado.', 'en': 'Tax marked as paid.'},
     'alertLowStock': {
       'es': 'Artículos con stock bajo',
       'en': 'Items low on stock',
@@ -275,7 +307,8 @@ class L {
 class Labels {
   static const Map<String, Map<String, String>> location = {
     'main': {'es': 'Main Bakery', 'en': 'Main Bakery'},
-    'panna': {'es': 'Panna', 'en': 'Panna'},
+    'panna': {'es': 'Panajachel', 'en': 'Panajachel'},
+    'tzununa': {'es': 'Tzununa', 'en': 'Tzununa'},
     'kiosk': {'es': 'Kiosk (futuro)', 'en': 'Kiosk (future)'},
   };
   static const Map<String, Map<String, String>> category = {
@@ -316,6 +349,11 @@ class Labels {
   static const Map<String, Map<String, String>> source = {
     'manual': {'es': 'Entrada manual', 'en': 'Manual entry'},
     'csvimport': {'es': 'Importación CSV', 'en': 'CSV import'},
+  };
+  static const Map<String, Map<String, String>> taxType = {
+    'iva': {'es': 'IVA', 'en': 'IVA'},
+    'isr': {'es': 'ISR', 'en': 'ISR'},
+    'iso': {'es': 'ISO', 'en': 'ISO'},
   };
 
   static String pick(Map<String, Map<String, String>> map, String id) {
