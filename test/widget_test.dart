@@ -9,7 +9,8 @@ import 'package:eme_app_circles_finance/theme/bakery_theme.dart';
 
 /// Signed-out auth state that never touches the network or key store.
 class _SignedOut extends AuthNotifier {
-  _SignedOut() : super(authService: AuthService(baseUrl: 'http://localhost'));
+  _SignedOut()
+    : super(authService: AuthService(baseUrl: 'https://circles.eme.world'));
   @override
   Future<void> checkAuthSession() async {
     state = const AuthState(status: AuthStatus.unauthenticated);

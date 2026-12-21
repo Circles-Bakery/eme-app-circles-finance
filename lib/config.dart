@@ -1,6 +1,6 @@
 const _server = String.fromEnvironment(
   'SITEROOT',
-  defaultValue: 'http://localhost:8080',
+  defaultValue: 'https://circles.eme.world',
 );
 
 /// Server root, e.g. https://circles.eme.world (no trailing slash).
