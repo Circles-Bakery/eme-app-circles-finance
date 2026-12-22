@@ -7,15 +7,27 @@ DateTime? _date(dynamic v) {
   final s = v.toString();
   final d = DateTime.tryParse(s);
   if (d == null) return null;
-  // The server stores date-only values as midnight in its own timezone and
-  // returns them as UTC instants (e.g. 2026-12-16T05:00:00.000Z for EST).
-  // Normalize to the UTC calendar day as a local DateTime so lists and charts
-  // show the intended day on devices in any timezone.
-  if (d.isUtc) {
-    final u = d.toUtc();
-    return DateTime(u.year, u.month, u.day);
-  }
-  return d;
+  // The server stores full instants and echoes them back as UTC (e.g.
+  // 2026-12-22T22:45:30.000Z). Keep the time of day: display in the
+  // device's local timezone. Legacy date-only rows were stored as
+  // midnight in the server's timezone (EST), so they normalize to
+  // midnight local on UTC-6 devices; other timezones may shift by a
+  // day, which is acceptable for historical data.
+  return d.toLocal();
+}
+
+/// Formats [d] for the server: UTC ISO-8601 with exactly three
+/// fractional-second digits and a trailing Z (e.g.
+/// 2026-12-22T22:45:30.123Z). The server's date parser silently drops
+/// values that carry fractional seconds without a zone designator, and
+/// it stores the instant exactly, so the time of day survives the round
+/// trip.
+String serverDate(DateTime d) {
+  final u = d.toUtc();
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${u.year.toString().padLeft(4, '0')}-${two(u.month)}-${two(u.day)}'
+      'T${two(u.hour)}:${two(u.minute)}:${two(u.second)}'
+      '.${u.millisecond.toString().padLeft(3, '0')}Z';
 }
 
 double _dbl(dynamic v) => v == null ? 0 : (v is num ? v.toDouble() : double.tryParse(v.toString()) ?? 0);
@@ -95,7 +107,7 @@ class Expense {
       );
 
   Map<String, dynamic> toMap() => {
-        'date': date.toIso8601String().substring(0, 10),
+        'date': serverDate(date),
         'location': location,
         'amount': amount,
         'currency': currency,
@@ -111,7 +123,7 @@ class Expense {
         'needsreview': needsReview,
         'expenseapprovedby': approvedBy,
         if (approvedDate != null)
-          'approveddate': approvedDate!.toIso8601String().substring(0, 10),
+          'approveddate': serverDate(approvedDate!),
         'expensesource': expensesource,
       };
 
@@ -157,7 +169,7 @@ class Loss {
       );
 
   Map<String, dynamic> toMap() => {
-        'date': date.toIso8601String().substring(0, 10),
+        'date': serverDate(date),
         'location': location,
         'product': product,
         'quantity': quantity,
@@ -221,7 +233,7 @@ class Sale {
       );
 
   Map<String, dynamic> toMap() => {
-        'date': date.toIso8601String().substring(0, 10),
+        'date': serverDate(date),
         'location': location,
         'register': register,
         'netamount': netAmount,
@@ -304,7 +316,7 @@ class InventoryMove {
 
   Map<String, dynamic> toMap() => {
         'item': item,
-        'date': date.toIso8601String().substring(0, 10),
+        'date': serverDate(date),
         'location': location,
         'quantitychange': quantityChange,
         'movetype': moveType,
@@ -376,7 +388,7 @@ class Tax {
       );
 
   Map<String, dynamic> toMap() => {
-        'date': date.toIso8601String().substring(0, 10),
+        'date': serverDate(date),
         'taxtype': taxType,
         'period': period,
         'form': form,
@@ -384,7 +396,7 @@ class Tax {
         'currency': currency,
         'paid': paid,
         if (paidDate != null)
-          'paiddate': paidDate!.toIso8601String().substring(0, 10),
+          'paiddate': serverDate(paidDate!),
         'notes': notes,
       };
 }

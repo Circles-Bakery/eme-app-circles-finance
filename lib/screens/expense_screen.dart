@@ -273,12 +273,12 @@ class _ExpenseScreenState extends ConsumerState<ExpenseScreen> {
         final id = existing.results.first['id'].toString();
         await api.save('cbvendor', id, {
           'name': name,
-          'lastused': DateTime.now().toIso8601String().substring(0, 10),
+          'lastused': serverDate(DateTime.now()),
         });
       } else {
         await api.save('cbvendor', '', {
           'name': name,
-          'lastused': DateTime.now().toIso8601String().substring(0, 10),
+          'lastused': serverDate(DateTime.now()),
         });
       }
     } catch (_) {

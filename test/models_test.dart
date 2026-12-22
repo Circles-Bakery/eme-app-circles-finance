@@ -63,4 +63,48 @@ void main() {
       expect(l.location, 'panna');
     });
   });
+
+  group('server date format', () {
+    // The server silently drops fractional seconds without a zone
+    // designator and stores UTC instants with a Z exactly, so toMap()
+    // must emit yyyy-MM-ddTHH:mm:ss.mmmZ (3-digit millis, trailing Z).
+    test('serverDate emits UTC with exactly 3-digit millis and Z', () {
+      expect(serverDate(DateTime.utc(2026, 12, 22, 8, 30, 0, 123)),
+          '2026-12-22T08:30:00.123Z');
+      expect(serverDate(DateTime.utc(2026, 1, 5, 0, 0, 0, 0)),
+          '2026-01-05T00:00:00.000Z');
+      expect(serverDate(DateTime.utc(2026, 12, 22, 23, 59, 59, 999)),
+          '2026-12-22T23:59:59.999Z');
+    });
+
+    test('serverDate converts local instants to UTC', () {
+      final local = DateTime(2026, 12, 22, 8, 30);
+      expect(serverDate(local), serverDate(local.toUtc()));
+      expect(serverDate(local),
+          matches(r'^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$'));
+    });
+
+    test('Expense.toMap round-trips a stored instant with time', () {
+      final e = Expense.fromMap('abc', {
+        'date': '2026-12-22T08:30:00.123Z',
+        'amount': 42.5,
+      });
+      expect(e.toMap()['date'], '2026-12-22T08:30:00.123Z');
+    });
+
+    test('_date keeps the time of day from a stored instant', () {
+      final e = Expense.fromMap('abc', {
+        'date': '2026-12-22T08:30:45.500Z',
+      });
+      expect(e.date!.toUtc(), DateTime.utc(2026, 12, 22, 8, 30, 45, 500));
+    });
+
+    test('legacy date-only values still parse', () {
+      final e = Expense.fromMap('abc', {'date': '2026-12-16'});
+      expect(e.date, isNotNull);
+      expect(e.date!.year, 2026);
+      expect(e.date!.month, 12);
+      expect(e.date!.day, 16);
+    });
+  });
 }
