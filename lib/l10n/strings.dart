@@ -241,6 +241,10 @@ class L {
       'es': 'No se pudo abrir el archivo.',
       'en': 'Could not open the file.',
     },
+    'uploadFailed': {
+      'es': 'No se pudo subir la foto.',
+      'en': 'Could not upload the photo.',
+    },
 
     // ---- Loyverse sales sync
     'register': {'es': 'Caja', 'en': 'Register'},

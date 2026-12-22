@@ -148,9 +148,18 @@ class _ExpenseScreenState extends ConsumerState<ExpenseScreen> {
   }
 
   Future<void> _pickReceiptWeb() async {
+    final PickedFile? picked;
     try {
-      final picked = await pickFile(accept: 'image/*');
-      if (picked == null) return; // user cancelled
+      picked = await pickFile(accept: 'image/*');
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(L.t('pickFileFailed'))));
+      }
+      return;
+    }
+    if (picked == null) return; // user cancelled
+    try {
       final api = ref.read(apiProvider);
       final asset = await api.uploadReceipt(picked.bytes, picked.name);
       if (!mounted) return;
@@ -165,7 +174,7 @@ class _ExpenseScreenState extends ConsumerState<ExpenseScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(L.t('pickFileFailed'))));
+            SnackBar(content: Text('${L.t('uploadFailed')} $e')));
       }
     }
   }

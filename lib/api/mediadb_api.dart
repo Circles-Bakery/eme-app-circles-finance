@@ -23,22 +23,35 @@ class MediaDbApi {
 
   /// Sends one signed request through the SDK's Dio. The SDK's Dio accepts every
   /// status code, so callers check [_Res.statusCode] themselves.
+  ///
+  /// On 401/403 the cached signature may have been refused (stale cache, clock
+  /// skew, revoked key); the token is cleared, re-signed and the request
+  /// retried once before giving up.
   Future<_Res> _send(
     String method,
     String path, {
     Object? data,
     bool json = false,
   }) async {
-    final r = await DioUtil.dio.request<String>(
-      _u(path).toString(),
-      data: data,
-      options: Options(
-        method: method,
-        headers: await _headers(json ? _json : null),
-        responseType: ResponseType.plain,
-      ),
-    );
-    return _Res(r.statusCode ?? 0, r.data ?? '');
+    Future<_Res> once() async {
+      final r = await DioUtil.dio.request<String>(
+        _u(path).toString(),
+        data: data,
+        options: Options(
+          method: method,
+          headers: await _headers(json ? _json : null),
+          responseType: ResponseType.plain,
+        ),
+      );
+      return _Res(r.statusCode ?? 0, r.data ?? '');
+    }
+
+    final r = await once();
+    if (r.statusCode == 401 || r.statusCode == 403) {
+      await SignedTokenProvider.instance.clear();
+      return once();
+    }
+    return r;
   }
 
   // ------------------------------------------------------------------ lists

@@ -10,6 +10,8 @@ import 'dart:typed_data';
 
 import 'file_picker_stub.dart';
 
+export 'file_picker_stub.dart';
+
 /// Opens the browser file picker. Returns null when the user cancels.
 Future<PickedFile?> pickFile({String accept = ''}) async {
   final input = html.FileUploadInputElement()
