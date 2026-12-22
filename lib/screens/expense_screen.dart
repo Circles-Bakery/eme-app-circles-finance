@@ -75,9 +75,12 @@ class _ExpenseScreenState extends ConsumerState<ExpenseScreen> {
     setState(() => _loadingRecent = true);
     try {
       final api = ref.read(apiProvider);
+      // NOTE: query on id, not date — the server's `matches` operation does
+      // not work on date-type fields (date matches * returns 0 hits). Sorting
+      // is handled by the search's <searchtype>sortby dateDown translation.
       final page = await api.search('cbexpense',
           terms: [
-            {'field': 'date', 'operation': 'matches', 'value': '*'}
+            {'field': 'id', 'operation': 'matches', 'value': '*'}
           ],
           hitsPerPage: 20,
           sortBy: 'date desc');

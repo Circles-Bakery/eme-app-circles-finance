@@ -41,9 +41,11 @@ class _LossScreenState extends ConsumerState<LossScreen> {
     setState(() => _loading = true);
     try {
       final api = ref.read(apiProvider);
+      // NOTE: query on id, not date — `matches` does not work on date-type
+      // fields (date matches * returns 0 hits); sorting uses dateDown.
       final page = await api.search('cbloss',
           terms: [
-            {'field': 'date', 'operation': 'matches', 'value': '*'}
+            {'field': 'id', 'operation': 'matches', 'value': '*'}
           ],
           hitsPerPage: 30,
           sortBy: 'date desc');
