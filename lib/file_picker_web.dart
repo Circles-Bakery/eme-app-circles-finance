@@ -13,6 +13,9 @@ import 'file_picker_stub.dart';
 export 'file_picker_stub.dart';
 
 /// Opens the browser file picker. Returns null when the user cancels.
+///
+/// Throws [PickFileException] when the browser could not read the selected
+/// file, so callers can tell "user cancelled" (null) apart from a failure.
 Future<PickedFile?> pickFile({String accept = ''}) async {
   final input = html.FileUploadInputElement()
     ..multiple = false;
@@ -28,19 +31,43 @@ Future<PickedFile?> pickFile({String accept = ''}) async {
     final f = files.first;
     final reader = html.FileReader();
     reader.onLoad.listen((_) {
+      // dart:html's FileReader.result wraps a readAsArrayBuffer result in
+      // a Uint8List (it only hands back a raw ByteBuffer for other read
+      // modes), so the old `result is ByteBuffer` check never matched and
+      // the pick silently looked like a user cancel. Accept both shapes.
       final result = reader.result;
-      if (result is ByteBuffer) {
-        completer
-            .complete(PickedFile(f.name, result.asUint8List()));
+      final List<int>? bytes;
+      if (result is Uint8List) {
+        bytes = result;
+      } else if (result is ByteBuffer) {
+        bytes = result.asUint8List();
       } else {
-        completer.complete(null);
+        bytes = null;
       }
+      if (bytes == null) {
+        completer.completeError(
+            PickFileException('FileReader returned no data'));
+        return;
+      }
+      completer.complete(PickedFile(f.name, bytes));
     });
-    reader.onError.listen((_) => completer.complete(null));
+    reader.onError.listen((_) => completer
+        .completeError(PickFileException('Could not read the file')));
+    reader.onAbort.listen((_) => completer
+        .completeError(PickFileException('Reading the file was aborted')));
     reader.readAsArrayBuffer(f);
   });
   input.click();
   return completer.future;
+}
+
+/// Raised when the browser file picker found a file but could not read it.
+class PickFileException implements Exception {
+  final String message;
+  const PickFileException(this.message);
+
+  @override
+  String toString() => message;
 }
 
 /// Triggers a browser download of [bytes] as [filename].
